@@ -1,0 +1,82 @@
+"""python -m protocol.test_protocol  -- checks the protocol code against the protocol document."""
+import torch
+
+from . import arms as A
+from . import seeds as S
+from . import problems as PR
+from .freeze import build
+
+
+def test_seeds():
+    assert S.FINAL_SEEDS == tuple(range(100, 110)) and S.SELECT_SEEDS == tuple(range(10))
+    S.guard("final", range(100, 110))
+    for role, bad in (("select", [100]), ("final", [4]), ("sensitivity", [0])):
+        try:
+            S.guard(role, bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"guard accepted {bad} for {role}")
+
+
+def test_cells_and_arms():
+    assert len(A.CELLS) == 15
+    per = {}
+    for c in A.CELLS:
+        for m in A.METHODS:
+            per[(A.family(c), m)] = sorted(a.name for a in A.ARMS if A.applicable(a, m, c))
+    base = ["A0", "A1", "A2", "A3", "C1", "R"]
+    for fam in ("vertex3", "vertex12", "sp", "knapsack"):
+        assert per[(fam, "SPO")] == sorted(base + ["C2n", "C2l", "C3"])
+        assert per[(fam, "DPO")] == sorted(base + ["A4", "A0s", "C2n", "C2l"])
+        assert per[(fam, "DBB")] == sorted(base + ["C2n", "C2l"])
+    assert per[("elec", "SPO")] == sorted(base + ["C3"])          # C2 on the X-vertex and benchmark cells only
+    assert per[("elec", "DPO")] == sorted(base + ["A4", "A0s"])
+    assert A.ARM["A0"].checkpoints == (64, 128) and A.ARM["R"].checkpoints == (64, 128)
+    assert A.ARM["R"].dims == 5 and A.ARM["A3"].checkpoints == (64,)
+    cfg = build()
+    n_vb = 12 * (9 + 10 + 8)
+    n_el = 3 * (7 + 8 + 6)
+    assert cfg["counts"]["studies"] == (n_vb + n_el) * A.N_STUDIES, cfg["counts"]
+
+
+def test_search_space():
+    assert A.LR_RANGE == (1e-4, 1e-1) and A.PERT_RANGE == (1e-2, 1e2) and A.N_RANDOM_TRIALS == 15
+    assert A.HALVING == (3, 10) and A.N_TRIALS == 64 and A.N_TRIALS_LONG == 128
+
+
+def test_options():
+    assert A.opts(A.ARM["A0"], True) == dict(tn=True, clip=False, fix="none", ref="", extra_sample=False)
+    assert A.opts(A.ARM["A3"], False)["clip"] and A.opts(A.ARM["A3"], False)["fix"] == "normalize"
+    assert A.opts(A.ARM["R"], False, True, False) == dict(tn=False, clip=True, fix="none", ref="", extra_sample=False)
+    assert A.opts(A.ARM["A4"], False)["fix"] == "cv" and A.opts(A.ARM["A0s"], False)["extra_sample"]
+    assert A.opts(A.ARM["C3"], False)["ref"] == "geom" and A.opts(A.ARM["C1"], False)["fix"] == "rescale"
+
+
+def test_electricity():
+    for L in (1, 10, 100):
+        prob = PR.build(f"elec:L{L}")
+        assert len(prob.blocks) == 3
+        assert PR.brute_force_check(prob) < 1e-4, "solver disagrees with brute force"
+        if L >= 10:
+            sh = PR.leveraged_share(prob)
+            assert min(sh.values()) > 0, f"no leveraged-lot optimum at L = {L}: {sh}"
+        b = [blk.info for blk in prob.blocks]
+        assert b[0]["test"][1] < b[1]["test"][1] < b[2]["test"][1]       # chronological, rolling
+
+
+def test_vertex_solver():
+    for cell in ("vertex3:c3", "vertex12:c2"):
+        prob = PR.build(cell)
+        blk = prob.blocks[0]
+        V = torch.tensor(blk.Ctr)
+        Aux = torch.tensor(blk.Atr)
+        Y = prob.solve(V, Aux)
+        best = (prob.enum(Aux) * V.unsqueeze(1)).sum(-1).max(1).values
+        assert float(((Y * V).sum(1) - best).abs().max()) < 1e-4
+
+
+if __name__ == "__main__":
+    for name, f in list(globals().items()):
+        if name.startswith("test_"):
+            f()
+            print("ok", name)

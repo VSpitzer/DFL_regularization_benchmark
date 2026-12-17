@@ -1,0 +1,132 @@
+"""Arms, search space, cells and studies of the protocol 'options as hyperparameters, with mechanism ablations'
+(Experimental_protocol_arms_to_analysis_2). Every arm is data: protocol/trainer.py trains, run_protocol.py runs.
+
+Interpretations recorded here (the protocol text leaves them open):
+  * A2 / C1, "g": the per-sample gradient direction at the estimate u (SPO+ / DBB: the decision difference d_i).
+    A2 = d_i / ||d_i||; C1 = d_i / (mean of the nonzero ||d_j|| of the batch). DPO: A2 = control variate y*(u) plus
+    each difference W over its length; A4 = control variate only; C1 = control variate, divided by the mean of the
+    nonzero ||W|| of the batch (C1 is not defined for DPO in the text; kept for all three methods).
+  * C2 (reference arms, X-vertex and standard-benchmark cells): r^n = theta / ||theta||; L2 penalty
+    lam ||theta||^2 / mean||c|| with lam searched log-uniform in LAM_RANGE (a fourth dimension: the penalty has no
+    meaning without it).
+  * C3 (SPO+ only): the geometric-margin loss of Proposition H.6 (no clipping, no fix). Its maximizer is found
+    exactly by enumeration where the feasible set is finite and small (X-vertex: the vertex set; electricity
+    portfolio: its 299 decisions), and by the shifted-cost ascent of Proposition H.7 on the binary sets (shortest
+    path, knapsack; at most trainer.GEOM_STEPS extra solver calls).
+  * A0s (DPO only): the standard method with one extra perturbation sample (6 instead of 5), the compute-matched
+    comparison for the fix, which uses one extra solver call per sample.
+  * A0 and R at 128 trials: the 64-trial studies are continued to 128 trials (TPE is sequential and seeded, so the
+    first 64 trials of a 128-trial study are the 64-trial study); the configuration selected at 64 and at 128
+    trials are both re-trained on the fresh seeds.
+"""
+from dataclasses import dataclass
+
+METHODS = ("SPO", "DPO", "DBB")
+PERT_NAME = {"SPO": "alpha", "DPO": "epsilon", "DBB": "beta"}
+
+# --- search space shared by every arm (section 1) ---------------------------------------------------------------
+LR_RANGE = (1e-4, 1e-1)          # log-uniform
+PERT_RANGE = (1e-2, 1e2)         # log-uniform
+TARGET_NORM = (False, True)      # categorical
+KAPPA = 1.0                      # clipping radius when clipping is on
+LAM_RANGE = (1e-3, 1e1)          # C2 L2 penalty only (log-uniform)
+
+# --- tuning (section 2) ----------------------------------------------------------------------------------------
+N_TRIALS = 64
+N_TRIALS_LONG = 128              # A0 and R: equal-budget controls
+N_RANDOM_TRIALS = 15
+HALVING = (3, 10)                # successive halving: every trial on 3 seeds, the better half completed on 10
+N_STUDIES = 3                    # independent TPE studies (search seeds) per (cell, method, arm)
+EPOCHS = 30
+SENS_GRID = 9                    # sensitivity curves: perturbation scale on a 9-point log grid over PERT_RANGE
+
+
+@dataclass(frozen=True)
+class Arm:
+    name: str
+    description: str
+    clip: object            # True / False, or "searched" (arm R)
+    fix: object             # "none", "normalize", "cv" (A4), "rescale" (C1), or "searched" (R)
+    ref: str = ""           # C2: "rn" or "l2p"; C3: "geom"
+    methods: tuple = METHODS
+    families: tuple = ("vertex3", "vertex12", "sp", "knapsack", "elec")
+    extra_sample: bool = False
+    checkpoints: tuple = (N_TRIALS,)
+    dims: int = 3           # searched dimensions: lr, pert, tn (+ clip, fix for R; + lam for C2 L2)
+
+
+_REF_FAMILIES = ("vertex3", "vertex12", "sp", "knapsack")
+
+ARMS = (
+    Arm("A0", "standard method", False, "none", checkpoints=(N_TRIALS, N_TRIALS_LONG)),
+    Arm("A1", "clipping only, kappa = 1", True, "none"),
+    Arm("A2", "gradient fix only", False, "normalize"),
+    Arm("A3", "clipping + fix", True, "normalize"),
+    Arm("A4", "DPO only: control variate without length normalization", False, "cv", methods=("DPO",)),
+    Arm("A0s", "DPO only: standard method with one extra perturbation sample (compute-matched)", False, "none",
+        methods=("DPO",), extra_sample=True),
+    Arm("C1", "control: fix replaced by a constant rescale (batch-mean ||g||)", False, "rescale"),
+    Arm("C2n", "reference: normalization r^n (Sahoo et al.)", False, "none", ref="rn", families=_REF_FAMILIES),
+    Arm("C2l", "reference: L2 penalty", False, "none", ref="l2p", families=_REF_FAMILIES, dims=4),
+    Arm("C3", "SPO+ only: geometric-margin loss (Propositions H.6, H.7)", False, "none", ref="geom",
+        methods=("SPO",)),
+    Arm("R", "recipe-HPO: TPE also toggles clipping and fix", "searched", "searched", dims=5,
+        checkpoints=(N_TRIALS, N_TRIALS_LONG)),
+)
+ARM = {a.name: a for a in ARMS}
+
+# --- cells (section 3) ------------------------------------------------------------------------------------------
+CELLS = (
+    [f"vertex3:c{i}" for i in (1, 2, 3)] + [f"vertex12:c{i}" for i in (1, 2, 3)]
+    + [f"sp:q{q}" for q in (1, 4, 8)] + [f"knapsack:q{q}" for q in (1, 4, 8)]
+    + [f"elec:L{L}" for L in (1, 10, 100)]
+)
+FAMILIES = {"vertex3": "X-vertex", "vertex12": "X-vertex", "sp": "shortest path", "knapsack": "knapsack",
+            "elec": "electricity portfolio"}
+
+
+def family(cell):
+    return cell.split(":")[0]
+
+
+def applicable(arm, method, cell):
+    return method in arm.methods and family(cell) in arm.families
+
+
+def opts(arm, tn, clip=None, fix=None):
+    """Options for protocol/trainer.train_run. clip / fix: the trial's choice for arm R (booleans)."""
+    if arm.name == "R":
+        c, f = bool(clip), ("normalize" if fix else "none")
+    else:
+        c, f = bool(arm.clip), arm.fix
+    return dict(tn=bool(tn), clip=c, fix=f, ref=arm.ref, extra_sample=arm.extra_sample)
+
+
+# --- studies ---------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Study:
+    id: str
+    cell: str
+    method: str
+    arm: str
+    rep: int
+    checkpoints: tuple
+    dims: int
+
+
+# relative cost of one run, for ordering the queue (heaviest first; measured by the pilot)
+COST = {"vertex3": 0.4, "vertex12": 0.4, "sp": 0.6, "knapsack": 0.9, "elec": 3 * 0.7}
+METHOD_COST = {"SPO": 1.0, "DBB": 1.3, "DPO": 1.8}
+
+
+def studies():
+    out = []
+    for cell in CELLS:
+        for m in METHODS:
+            for a in ARMS:
+                if not applicable(a, m, cell):
+                    continue
+                for r in range(N_STUDIES):
+                    out.append(Study(f"{cell}|{m}|{a.name}|rep{r}", cell, m, a.name, r, a.checkpoints, a.dims))
+    key = lambda s: -(COST[family(s.cell)] * METHOD_COST[s.method] * s.checkpoints[-1])
+    return sorted(out, key=key)

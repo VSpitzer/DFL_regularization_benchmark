@@ -6,6 +6,11 @@ import numpy as np
 # objective_fun=lambda x,v,**params: x @ v
 
 def batch_solve(solver,y,m,batched= True):
+    if hasattr(solver, "solve_batch"):
+        # vectorized path (three-vertex problem): same decisions as the loop below
+        yy = y.detach().numpy()
+        sol = solver.solve_batch(yy.reshape(-1, yy.shape[-1]), m.numpy().reshape(-1))
+        return torch.from_numpy(sol.reshape(yy.shape)).float()
 
     if batched:
         ### y, m both are of dim (*,2500)

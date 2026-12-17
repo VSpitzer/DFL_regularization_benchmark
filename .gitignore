@@ -131,3 +131,6 @@ dmypy.json
 # generated tables and figures, uncompressed run outputs
 */outputs/
 */results/*.jsonl
+
+# protocol runs (working files and exported results)
+results/

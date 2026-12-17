@@ -70,12 +70,15 @@ def vertex_set(solver, m):
     from Trainer.instability_problem import rotate
 
     theta = float(np.asarray(m).reshape(-1)[0])
-    b = solver.b
-    tab_vertex = [
-        [np.cos(0), np.sin(0)],
-        [b * np.cos(2 * np.pi / 3), b * np.sin(2 * np.pi / 3)],
-        [np.cos(4 * np.pi / 3), np.sin(4 * np.pi / 3)],
-    ]
+    if hasattr(solver, "base_vertices"):
+        tab_vertex = solver.base_vertices()                 # X-vertex generalization; the list below for X = 3
+    else:
+        b = solver.b
+        tab_vertex = [
+            [np.cos(0), np.sin(0)],
+            [b * np.cos(2 * np.pi / 3), b * np.sin(2 * np.pi / 3)],
+            [np.cos(4 * np.pi / 3), np.sin(4 * np.pi / 3)],
+        ]
     return np.array([rotate(theta, v) for v in tab_vertex])
 
 
@@ -105,6 +108,23 @@ def stability_radius(V, theta):
     return max(best, 0.0)
 
 
+def stability_radius_batch(V, thetas):
+    """stability_radius for each row of thetas (formula (A)), vectorized; 0 where undefined."""
+    thetas = np.asarray(thetas, dtype=float)
+    vals = thetas @ V.T                                   # (k, |V|)
+    i = np.argmax(vals, axis=1)
+    diff = V[i][:, None, :] - V[None, :, :]               # (k, |V|, d)
+    nd = np.linalg.norm(diff, axis=-1)
+    num = np.einsum("kd,kjd->kj", thetas, diff)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        q = np.where(nd > 0, num / np.where(nd > 0, nd, 1.0), np.inf)
+    q[np.arange(len(thetas)), i] = np.inf
+    best = q.min(axis=1)
+    best = np.where(np.isfinite(best), np.maximum(best, 0.0), 0.0)
+    best[np.linalg.norm(thetas, axis=1) == 0.0] = 0.0
+    return best
+
+
 # --------------------------------------------------------------------------
 # Regularization maps (Definitions 5.2 and 5.3), as numpy
 # --------------------------------------------------------------------------
@@ -120,6 +140,8 @@ def apply_reg(theta, reg, kappa=1.0):
         return theta / (1.0 + n / kappa)
     if reg == "rc":                      # clipping onto the L2 ball of radius kappa
         return theta if n <= kappa else theta * (kappa / n)
+    if reg == "rnd":                     # projection onto the sphere of radius kappa (kappa = c ||delta||)
+        return theta if n == 0.0 else theta * (kappa / n)
     raise ValueError("unknown regularization {!r}".format(reg))
 
 
@@ -153,11 +175,18 @@ class RhoEtaProbe:
         # otherwise switching it on would change the trained model.
         self._gen = torch.Generator()
         self._gen.manual_seed(seed)
+        # xi_eta (DPO) draws from its own generator, so that rho_eta is unchanged by its computation
+        self._gen_xi = torch.Generator()
+        self._gen_xi.manual_seed(seed + 1)
         self.reset()
 
     def reset(self):
         self._sum = 0.0
         self._n = 0
+        self._rho_lt1 = 0
+        self._xi_sum = 0.0
+        self._xi_lt1 = 0.0
+        self._xi_n = 0
 
     # -- per-sample kernels: (perturbation norm, base point) ----------------
 
@@ -171,6 +200,24 @@ class RhoEtaProbe:
         d = torch.randn(self.num_noise, len(th), generator=self._gen).numpy()
         mean_dn = float(np.linalg.norm(d, axis=1).mean())
         return _safe_ratio(sigma * mean_dn, stability_radius(V, th))
+
+    # -- perturbation stability ratio xi_eta = ||base|| / eta(delta) (Definition 4.3) ---------
+    # returns (mean log10 xi, fraction of draws with xi < 1) for one sample
+
+    def _xi(self, V, base, delta):
+        r = _safe_ratio(np.linalg.norm(base), stability_radius(V, delta))
+        return (float(np.log10(max(r, 1e-12))) if np.isfinite(r) else np.nan), float(r < 1.0)
+
+    def _xi_dpo(self, V, th, sigma):
+        """Same as averaging self._xi(V, th, sigma * d) over the draws d, vectorized over the draws."""
+        d = sigma * torch.randn(self.num_noise, len(th), generator=self._gen_xi).numpy().astype(float)
+        eta = stability_radius_batch(V, d)
+        nb = float(np.linalg.norm(th))
+        with np.errstate(divide="ignore"):
+            r = np.where(eta > _EPS, nb / np.maximum(eta, _EPS), np.inf)
+        fin = np.isfinite(r)
+        logs = np.log10(np.maximum(r[fin], 1e-12))
+        return (float(logs.mean()) if fin.any() else np.nan), float(np.mean(r < 1.0))
 
     # -- public -------------------------------------------------------------
 
@@ -190,19 +237,29 @@ class RhoEtaProbe:
         if yh.ndim == 1:
             yh, yt, mm = yh[None, :], yt[None, :], mm[None, :]
 
+        kap = np.broadcast_to(np.asarray(kappa, dtype=float).reshape(-1), (len(yh),)) \
+            if np.ndim(kappa) else np.full(len(yh), float(kappa))
         for i in range(len(yh)):
             V = vertex_set(solver, mm[i])
-            th = apply_reg(yh[i], reg, kappa)
+            th = apply_reg(yh[i], reg, kap[i])
             tb = apply_reg(yt[i], "rn", kappa) if reg_true else yt[i]
 
             if method == "SPO":
                 rho = self._spo(V, th, tb, alpha)
+                xi = self._xi(V, alpha * th, -tb)
             elif method == "DBB":
                 rho = self._dbb(V, th, tb, lam)
+                xi = self._xi(V, th, lam * tb)
             elif method == "DPO":
                 rho = self._dpo(V, th, sigma)
+                xi = self._xi_dpo(V, th, sigma)
             else:
                 raise ValueError("unknown method {!r}".format(method))
+            self._rho_lt1 += int(rho < 1.0)
+            if np.isfinite(xi[0]):
+                self._xi_sum += xi[0]
+            self._xi_lt1 += xi[1]
+            self._xi_n += 1
 
             # Samples on which eta is 0 give rho_eta = inf; they are left out
             # of the sum but still counted, exactly as in the run that
@@ -214,7 +271,10 @@ class RhoEtaProbe:
     def epoch_summary(self, reset=True):
         if self._n == 0:
             return {}
-        out = {"log10_rho_eta": self._sum / self._n, "n_samples": self._n}
+        out = {"log10_rho_eta": self._sum / self._n, "n_samples": self._n,
+               "frac_rho_lt1": self._rho_lt1 / self._n,
+               "log10_xi_eta": self._xi_sum / max(self._xi_n, 1),
+               "frac_xi_lt1": self._xi_lt1 / max(self._xi_n, 1)}
         if reset:
             self.reset()
         return out

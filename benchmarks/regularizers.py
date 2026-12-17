@@ -13,6 +13,38 @@ before it enters a DFL method (``mode``):
     l2p    theta, plus a penalty  lam * ||theta||^2 / ybar  on the loss
     rsg    theta / sg(1 + ||theta|| / kappa)        (shrinkage, stop-gradient on the scale)
     rng    theta / sg(||theta||)                    (normalization, stop-gradient on the scale)
+    rnd    kappa_i * theta / ||theta||              (normalization to the norm of the sample's own
+                                                     perturbation: kappa_i = c * ||delta_i||)
+    rsd    theta / (1 + ||theta|| / kappa_i)        (shrinkage with the same per-sample radius)
+    rnu    as rnd, kappa_i = c * ||delta_i|| at unit perturbation intensity (alpha = beta = sigma = 1)
+    rsu    as rsd, with that radius
+    rnud   as rnu, with the DPO radius taken along one direction: c * sigma instead of c * sigma * sqrt(n)
+    rsud   as rsu, idem (SPO and DBB: identical to rnu / rsu)
+    rcu    theta * min(1, kappa_i / ||theta||)      (clipping onto the ball of radius kappa_i, the radius at
+                                                     unit perturbation intensity, as rnu / rsu)
+    rcud   as rcu, DPO radius along one direction (SPO and DBB: identical to rcu)
+
+For rnd / rsd, ``kappa`` is a tensor of shape (B, 1) (or a scalar) holding, for every sample, c times
+the norm of the perturbation the method applies to that sample (``perturbation_radius``):
+
+    DPO   ||delta_i|| = sigma * sqrt(n)              (expected norm of sigma * Z, the same for all samples)
+    SPO   ||delta_i|| = ||theta_bar_i|| / alpha      (alpha * theta is perturbed by -theta_bar)
+    DBB   ||delta_i|| = beta * ||theta_bar_i|| * s   (theta is perturbed by beta * theta_bar * s, s = 1 or
+                                                     1 / batch_size depending on the DBB layer)
+
+with theta_bar_i the target the method sees (normalized if target normalization is used).  By Lemma 4.1,
+eta(r) <= ||r|| and eta(delta) <= ||delta||, so ||r(theta)|| = ||delta|| gives rho_eta >= 1 and
+xi_eta >= 1 for every sample (rnd, c = 1); rsd only guarantees ||r(theta)|| < c ||delta||, i.e. rho_eta > 1
+for c <= 1.  The radius is a constant of the sample (no gradient flows through it).
+
+rnu / rsu leave the perturbation hyperparameter out of the radius: kappa_i = c ||theta_bar_i|| (SPO),
+c ||theta_bar_i|| s (DBB), c sqrt(n) (DPO), so that alpha / beta / sigma keep setting the intensity of the
+perturbation relative to the cost (||r|| / ||delta_i|| = c alpha for SPO, c / beta for DBB, c / sigma for DPO
+with rnu), whereas with rnd it cancels.
+
+For DPO, ||sigma Z|| ~ sigma sqrt(n), but the reach of sigma Z towards any one facet is a single N(0, sigma^2)
+draw: rnud / rsud use the per-direction scale sigma (unit intensity: kappa_i = c), so that r^n_{delta,1}
+is r^n of the article and the ratio ||r|| / sigma = c / sigma is measured along one direction.
 
 sg(.) is the stop-gradient (detach).  By positive scaling invariance,
 f(r(theta) + delta) = f(theta + s(theta) * delta) where s(theta) is the scale
@@ -71,7 +103,10 @@ from typing import Callable, Optional
 import numpy as np
 import torch
 
-REG_MODES = ("none", "rn", "rs", "rc", "l2p", "rsg", "rng")
+REG_MODES = ("none", "rn", "rs", "rc", "l2p", "rsg", "rng", "rnd", "rsd", "rnu", "rsu", "rnud", "rsud", "rcu", "rcud")
+RADIUS_MODES = ("rnd", "rsd", "rnu", "rsu", "rnud", "rsud", "rcu", "rcud")
+UNIT_RADIUS_MODES = ("rnu", "rsu", "rnud", "rsud", "rcu", "rcud")   # radius taken at unit perturbation intensity
+DIRECTION_MODES = ("rnud", "rsud", "rcud")   # DPO radius along one direction (no sqrt(n))
 
 
 def effective_kappa(kappa: float, kappa_rel: Optional[float], nu: float) -> float:
@@ -81,14 +116,45 @@ def effective_kappa(kappa: float, kappa_rel: Optional[float], nu: float) -> floa
     return float(kappa_rel) * float(nu)
 
 
-def regularize(y_hat: torch.Tensor, mode: str, kappa: float = 1.0, lam: float = 0.0,
-               ybar: float = 1.0, eps: float = 1e-12):
-    """Return (r(y_hat), penalty).  y_hat has shape (B, n) or (n,)."""
+def perturbation_radius(method: str, target: torch.Tensor, pert: float, n_dim: int,
+                        dbb_scale: float = 1.0, per_direction: bool = False) -> torch.Tensor:
+    """Norm ||delta_i|| of the perturbation applied by ``method`` to each sample, shape (B, 1) (or (1,)).
+
+    target: the (possibly normalized) true cost vectors seen by the method, shape (B, n) or (n,).
+    pert:   alpha (SPO), beta (DBB) or sigma (DPO).
+    """
+    t = target if target.dim() > 1 else target.unsqueeze(0)
+    tn = t.detach().norm(dim=-1, keepdim=True)
+    if method == "SPO":
+        out = tn / float(pert)
+    elif method == "DBB":
+        out = float(pert) * float(dbb_scale) * tn
+    elif method == "DPO":
+        out = torch.full_like(tn, float(pert) * (1.0 if per_direction else math.sqrt(n_dim)))
+    else:
+        raise ValueError(method)
+    return out if target.dim() > 1 else out.squeeze(0)
+
+
+def regularize(y_hat: torch.Tensor, mode: str, kappa=1.0, lam: float = 0.0,
+               ybar: float = 1.0, eps: float = 1e-12, proj=None):
+    """Return (r(y_hat), penalty).  y_hat has shape (B, n) or (n,).
+
+    kappa is a float, or for the per-sample modes (rnd, rsd, and rs / rc if wanted) a tensor
+    broadcastable to (B, 1)."""
     if mode not in REG_MODES:
         raise ValueError(f"unknown regularization {mode!r}, expected one of {REG_MODES}")
     squeeze = y_hat.dim() == 1
     y = y_hat.unsqueeze(0) if squeeze else y_hat
-    norms = y.norm(dim=-1, keepdim=True).clamp_min(eps)
+    if torch.is_tensor(kappa):
+        kappa = kappa.detach().to(y.dtype)
+        kappa = kappa.reshape(-1, 1) if kappa.dim() <= 1 and kappa.numel() == y.shape[0] else kappa
+        kappa = kappa.clamp_min(eps)
+    elif mode in RADIUS_MODES:
+        kappa = max(float(kappa), eps)
+    # proj: orthogonal projector onto the directions in which feasible decisions differ (symmetric n x n);
+    # the norms then measure only the part of the cost the decisions depend on, ||P y||
+    norms = (y if proj is None else y @ proj).norm(dim=-1, keepdim=True).clamp_min(eps)
     penalty = y.new_zeros(())
     if mode == "none":
         out = y
@@ -100,8 +166,12 @@ def regularize(y_hat: torch.Tensor, mode: str, kappa: float = 1.0, lam: float = 
         out = y / (1.0 + norms / kappa)
     elif mode == "rsg":
         out = y / (1.0 + norms / kappa).detach()
-    elif mode == "rc":
+    elif mode in ("rc", "rcu", "rcud"):
         out = y * torch.clamp(kappa / norms, max=1.0)
+    elif mode in ("rnd", "rnu", "rnud"):
+        out = y * (kappa / norms)
+    elif mode in ("rsd", "rsu", "rsud"):
+        out = y / (1.0 + norms / kappa)
     elif mode == "l2p":
         out = y
         penalty = lam * (norms.squeeze(-1) ** 2).mean() / max(ybar, eps)

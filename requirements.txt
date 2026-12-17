@@ -7,3 +7,5 @@ pandas==1.3.5
 numba==0.56.4
 matplotlib==3.5.3
 tqdm==4.66.4
+optuna
+holidays
