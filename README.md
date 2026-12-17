@@ -21,10 +21,15 @@ The three-vertex code is adapted from the benchmark of Jayanta Mandi
 ## Installation
 
 ```bash
-conda create -n dfl_reg python=3.9 -y
+conda create -n dfl_reg python=3.11 -y
 conda activate dfl_reg
+pip install torch --index-url https://download.pytorch.org/whl/cpu    # CPU build of torch (no CUDA download)
 pip install -r requirements.txt
 ```
+
+Python 3.10 or newer. The protocol runs on the CPU only. `requirements-legacy.txt` holds the 2022 versions needed
+only by the article's original Lightning scripts for the X-vertex problems (`three_vertex/run_three_vertex.py`),
+which the protocol does not use.
 
 ## Layout
 

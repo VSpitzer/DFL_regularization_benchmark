@@ -1,0 +1,11 @@
+# Only for the article's original X-vertex scripts (three_vertex/run_three_vertex.py, PyTorch Lightning), which the
+# protocol does not use. Pinned versions of 2022: install them in a separate environment with Python 3.9.
+torch==1.12.0
+pytorch-lightning==1.6.5
+torchmetrics==0.11.4
+numpy==1.21.6
+scipy==1.7.3
+pandas==1.3.5
+numba==0.56.4
+matplotlib==3.5.3
+tqdm==4.66.4
