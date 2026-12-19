@@ -36,6 +36,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="results/protocol_pilot")
     ap.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
+    ap.add_argument("--suite", default="main", choices=sorted(A.SUITES))
     a = ap.parse_args()
     recs = load(a.root)
     sec = collections.defaultdict(list)
@@ -64,7 +65,7 @@ def main():
     core = 0.0
     by_fam = collections.Counter()
     missing = set()
-    for st in A.studies():
+    for st in A.studies(a.suite):
         fam = A.family(st.cell)
         n = expected_runs(st)
         s_search = sec.get((fam, st.method, st.arm, "search")) or fam_mean.get((fam, "search"))
@@ -76,7 +77,7 @@ def main():
         core += c
         by_fam[fam] += c
     print("seconds per training run in the pilot (search / final with diagnostics):")
-    for fam in ("vertex3", "vertex12", "sp", "knapsack", "elec"):
+    for fam in ("vertex3", "vertex12", "sp", "knapsack", "elec", "epfy"):
         for m in A.METHODS:
             s = [statistics.mean(v) for (f, mm, arm, k), v in sec.items() if f == fam and mm == m and k == "search"]
             fv = [statistics.mean(v) for (f, mm, arm, k), v in sec.items() if f == fam and mm == m and k == "final"]
@@ -86,7 +87,7 @@ def main():
     if tot:
         print(f"successive halving in the pilot: {halving['completed']}/{tot} trials completed on 10 seeds "
               f"(the estimate assumes half)")
-    print(f"\nfull protocol: {len(A.studies())} studies, about {core / 3600:.0f} core-hours")
+    print(f"\nfull protocol: {len(A.studies(a.suite))} studies, about {core / 3600:.0f} core-hours")
     for fam, c in sorted(by_fam.items(), key=lambda kv: -kv[1]):
         print(f"  {fam:9s} {c / 3600:7.1f} core-hours")
     wall = core * IMBALANCE / a.workers / 3600
@@ -111,7 +112,7 @@ def main():
     if sample:
         blob = "\n".join(sample).encode()
         ratio = len(gzip.compress(blob, 9)) / len(blob)
-        sts = A.studies()
+        sts = A.studies(a.suite)
         full = {"trial": sum(s.checkpoints[-1] for s in sts),
                 "final": sum(expected_runs(s)["final"] for s in sts), "sens": sum(expected_runs(s)["sens"] for s in sts)}
         mb = sum(full[k] * raw[k] / n[k] for k in full if n[k]) * ratio / 1e6

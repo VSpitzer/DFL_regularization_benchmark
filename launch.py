@@ -3,6 +3,7 @@ at most MAX_RESTARTS times). Cross-platform (Linux, macOS, Windows).
 
     python launch.py --pilot --workers 20          # short pilot, then prints the time estimate of the full run
     python launch.py --workers 20                  # the full protocol (see run_all.sh for an unattended start)
+    python launch.py --suite epfy                  # the earlier EPF portfolio suite (see run_epfy.sh)
 
 When the workers are done, the results are packed into results/<run>_results.jsonl.gz (protocol/export.py): the
 one file to copy back.
@@ -37,6 +38,7 @@ def main():
     ap.add_argument("--workers", type=int, default=min(MAX_CPUS, os.cpu_count() or 1),
                     help=f"number of single-threaded workers (at most {MAX_CPUS})")
     ap.add_argument("--pilot", action="store_true")
+    ap.add_argument("--suite", default="main", choices=("main", "epfy"))
     ap.add_argument("--root", default="")
     ap.add_argument("--db-dir", default="")
     ap.add_argument("--skip-checks", action="store_true")
@@ -50,14 +52,15 @@ def main():
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMBA_NUM_THREADS="1",
                OPENBLAS_NUM_THREADS="1", PYTHONWARNINGS="ignore")
     py = sys.executable
-    root = a.root or os.path.join(HERE, "results", "protocol_pilot" if a.pilot else "protocol")
+    name = "protocol" + ("" if a.suite == "main" else f"_{a.suite}") + ("_pilot" if a.pilot else "")
+    root = a.root or os.path.join(HERE, "results", name)
     os.makedirs(os.path.join(root, "logs"), exist_ok=True)
     if not a.skip_checks:
         print("checks: protocol tests", flush=True)
         subprocess.run([py, "-m", "protocol.test_protocol"], cwd=HERE, env=env, check=True)
         if not a.pilot:
-            subprocess.run([py, "-m", "protocol.freeze", "--check"], cwd=HERE, env=env, check=True)
-    args = ["--root", root] + (["--db-dir", a.db_dir] if a.db_dir else []) + (["--pilot"] if a.pilot else [])
+            subprocess.run([py, "-m", "protocol.freeze", "--check", "--suite", a.suite], cwd=HERE, env=env, check=True)
+    args = ["--suite", a.suite, "--root", root] + (["--db-dir", a.db_dir] if a.db_dir else []) + (["--pilot"] if a.pilot else [])
     procs, restarts, outs = {}, {i: 0 for i in range(a.workers)}, {}
 
     def start(i):
@@ -86,9 +89,10 @@ def main():
                 else:
                     print(f"worker {i} failed {MAX_RESTARTS} times; see logs/worker_{i}.out", flush=True)
     print(f"all workers finished in {(time.time() - t0) / 3600:.2f} h", flush=True)
-    subprocess.run([py, "-m", "protocol.export", "--root", root], cwd=HERE, env=env)
+    subprocess.run([py, "-m", "protocol.export", "--root", root, "--suite", a.suite], cwd=HERE, env=env)
     if a.pilot:
-        subprocess.run([py, "-m", "protocol.estimate", "--root", root, "--workers", str(a.workers)], cwd=HERE, env=env)
+        subprocess.run([py, "-m", "protocol.estimate", "--root", root, "--workers", str(a.workers), "--suite", a.suite],
+                       cwd=HERE, env=env)
 
 
 if __name__ == "__main__":

@@ -40,10 +40,11 @@ from protocol import arms as A  # noqa: E402
 from protocol import seeds as S  # noqa: E402
 from protocol import problems as PR  # noqa: E402
 from protocol import trainer as T  # noqa: E402
-from protocol.freeze import build, digest, OUT  # noqa: E402
+from protocol.freeze import build, digest, OUT_SUITE  # noqa: E402
 
 TS = optuna.trial.TrialState
-PILOT_CELLS = ("vertex3:c3", "vertex12:c3", "sp:q4", "knapsack:q4", "elec:L10")
+PILOT_CELLS = {"main": ("vertex3:c3", "vertex12:c3", "sp:q4", "knapsack:q4", "elec:L10"),
+               "epfy": ("epfy:BE_L100", "epfy:DE_L10")}
 PILOT = dict(trials=6, trials_long=8, random=3, final_seeds=2, sens_points=3, sens_seeds=1)
 
 
@@ -62,16 +63,21 @@ def compact(x):
     return x
 
 
+def default_root(suite, pilot):
+    name = "protocol" + ("" if suite == "main" else f"_{suite}") + ("_pilot" if pilot else "")
+    return os.path.join(HERE, "results", name)
+
+
 def h(item_id):
     return hashlib.md5(item_id.encode()).hexdigest()
 
 
 def work_items(a):
-    sts = A.studies()
-    cells = A.CELLS
+    sts = A.studies(a.suite)
+    cells = A.SUITES[a.suite]
     if a.pilot:
-        cells = PILOT_CELLS
-        sts = [s for s in sts if s.cell in PILOT_CELLS and s.rep == 0]
+        cells = PILOT_CELLS[a.suite]
+        sts = [s for s in sts if s.cell in cells and s.rep == 0]
     filt = lambda v, allowed: not allowed or v in allowed
     methods, arms, csel = (set(filter(None, x.split(","))) for x in (a.methods, a.arms, a.cells))
     items = [("baseline", c) for c in cells if filt(c, csel)]
@@ -85,6 +91,8 @@ def main():
     ap.add_argument("--root", default="", help="results folder (default results/protocol, or results/protocol_pilot)")
     ap.add_argument("--db-dir", default="", help="sqlite files of the studies (default <root>/db; keep on local disk)")
     ap.add_argument("--pilot", action="store_true")
+    ap.add_argument("--suite", default="main", choices=sorted(A.SUITES),
+                    help="main: the frozen protocol; epfy: the earlier EPF portfolio, 5 markets (protocol/arms.py)")
     ap.add_argument("--cells", default="")
     ap.add_argument("--methods", default="")
     ap.add_argument("--arms", default="")
@@ -96,9 +104,10 @@ def main():
     except RuntimeError:
         pass
     optuna.logging.set_verbosity(optuna.logging.WARNING)
-    if not a.pilot and os.path.exists(OUT) and digest(json.load(open(OUT))) != digest(build()):
-        raise SystemExit("the protocol changed since it was frozen: run  python -m protocol.freeze  (and commit)")
-    root = a.root or os.path.join(HERE, "results", "protocol_pilot" if a.pilot else "protocol")
+    frozen = OUT_SUITE[a.suite]
+    if not a.pilot and os.path.exists(frozen) and digest(json.load(open(frozen))) != digest(build(a.suite)):
+        raise SystemExit(f"the protocol changed since it was frozen: run  python -m protocol.freeze --suite {a.suite}")
+    root = a.root or default_root(a.suite, a.pilot)
     dbdir = a.db_dir or os.path.join(root, "db")
     for d in ("claims", "done", "logs"):
         os.makedirs(os.path.join(root, d), exist_ok=True)

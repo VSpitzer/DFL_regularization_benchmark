@@ -16,6 +16,7 @@ from . import trainer as T
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "frozen_protocol.json")
+OUT_SUITE = {"main": OUT, "epfy": os.path.join(HERE, "frozen_epfy.json")}
 
 
 def n_blocks(cell):
@@ -33,8 +34,8 @@ def expected_runs(st):
     return dict(search=search * b, final=final * b, sens=sens * b)
 
 
-def build():
-    sts = A.studies()
+def build(suite="main"):
+    sts = A.studies(suite)
     ids = [s.id for s in sts]
     assert len(ids) == len(set(ids)), "duplicate study ids"
     runs = collections.Counter()
@@ -63,7 +64,22 @@ def build():
                    "runs_search_approx": int(runs["search"]), "runs_final": int(runs["final"]),
                    "runs_sens": int(runs["sens"]), "runs_total_approx": int(sum(runs.values()))},
         "studies": ids,
-    }
+    } if suite == "main" else _build_suite(suite, sts, ids, runs, by_family)
+
+
+def _build_suite(suite, sts, ids, runs, by_family):
+    """Frozen config of an extra suite: the shared settings + the suite's own problem description and cells."""
+    cfg = build("main")
+    for k in ("electricity", "studies", "counts", "cells"):
+        cfg.pop(k)
+    cfg.update(suite=suite, cells=list(A.SUITES[suite]), studies=ids,
+               problem={"name": "epfy (benchmarks/epf.py epf_year_problem)", "markets": list(A.EPFY_MARKETS),
+                        "leverage": [1, 10, 100], "split": "last 3 x 364 days: 2 years train, alternating weeks of "
+                        "the third for validation (even) and test (odd)", "regret": "aggregate", "blocks": 1},
+               counts={"studies": len(sts), "studies_by_family": dict(by_family),
+                       "runs_search_approx": int(runs["search"]), "runs_final": int(runs["final"]),
+                       "runs_sens": int(runs["sens"]), "runs_total_approx": int(sum(runs.values()))})
+    return cfg
 
 
 def digest(cfg):
@@ -73,8 +89,10 @@ def digest(cfg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="fail if the committed file differs from the code")
+    ap.add_argument("--suite", default="main", choices=sorted(A.SUITES))
     a = ap.parse_args()
-    cfg = build()
+    OUT = OUT_SUITE[a.suite]
+    cfg = build(a.suite)
     d = digest(cfg)
     if a.check:
         old = json.load(open(OUT))

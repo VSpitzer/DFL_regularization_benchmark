@@ -59,7 +59,7 @@ def _versions():
     return out
 
 
-def export(root, out):
+def export(root, out, suite="main"):
     recs = {}
     for f in sorted(glob.glob(os.path.join(root, "logs", "w*.jsonl"))):
         with open(f) as fh:
@@ -82,16 +82,17 @@ def export(root, out):
     dd = os.path.join(root, "done")
     done = set(os.listdir(dd)) if os.path.isdir(dd) else set()
     hh = lambda s: hashlib.md5(s.encode()).hexdigest()
-    sts = A.studies()
+    sts = A.studies(suite)
     finals = {(k[1], k[2]) for k in recs if k[0] == "final"} | {(k[1], k[2]) for k in recs if k[0] == "final_same"}
     missing = [f"{s.id}@{c}" for s in sts for c in s.checkpoints if (s.id, c) not in finals]
-    frozen_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frozen_protocol.json")
+    frozen_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "frozen_protocol.json" if suite == "main" else f"frozen_{suite}.json")
     frozen = json.load(open(frozen_path)) if os.path.exists(frozen_path) else None
-    manifest = dict(stage="manifest", created=time.strftime("%Y-%m-%d %H:%M:%S"), root=os.path.abspath(root),
+    manifest = dict(stage="manifest", suite=suite, created=time.strftime("%Y-%m-%d %H:%M:%S"), root=os.path.abspath(root),
                     host=platform.node(), platform=platform.platform(), versions=_versions(),
                     frozen_sha256=open(frozen_path + ".sha256").read().strip() if frozen else None,
                     frozen_protocol=frozen, studies_total=len(sts), studies_done=sum(hh(s.id) in done for s in sts),
-                    baselines_done=sum(hh(f"baseline|{c}") in done for c in A.CELLS),
+                    baselines_done=sum(hh(f"baseline|{c}") in done for c in A.SUITES[suite]),
                     final_checkpoints_missing=len(missing), missing_examples=missing[:20],
                     counts={st: sum(1 for k in recs if k[0] == st)
                             for st in ("trial", "final", "final_done", "final_same", "sens", "baseline")},
@@ -127,12 +128,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=os.path.join("results", "protocol"))
     ap.add_argument("--out", default="")
+    ap.add_argument("--suite", default="main", choices=sorted(A.SUITES))
     a = ap.parse_args()
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.root)), os.path.basename(os.path.abspath(a.root))
                                 + "_results.jsonl.gz")
-    m, size = export(a.root, out)
+    m, size = export(a.root, out, a.suite)
     print(f"wrote {out} ({size / 1e6:.1f} MB)")
-    print(f"studies done {m['studies_done']}/{m['studies_total']}, baselines {m['baselines_done']}/{len(A.CELLS)}, "
+    print(f"studies done {m['studies_done']}/{m['studies_total']}, baselines {m['baselines_done']}/{len(A.SUITES[a.suite])}, "
           f"final checkpoints missing {m['final_checkpoints_missing']}")
     print("records:", m["counts"])
 

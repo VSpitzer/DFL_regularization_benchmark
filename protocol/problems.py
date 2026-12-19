@@ -247,12 +247,26 @@ def brute_force_check(prob, n=500):
     return worst
 
 
+# ----------------------------------------------------------------------------- epfy suite
+def _epfy(cell):
+    """The earlier EPF portfolio (benchmarks/epf.py, epf_year_problem): cell 'epfy:<MARKET>_L<L>'. One data block;
+    LeveragedPortfolioSolver(12, 3, L), so the same enumeration as the electricity cells; aggregate regret."""
+    from epf import epf_year_problem
+    spec = cell.split(":")[1]
+    L = float(spec.split("_L")[1])
+    d, solver = epf_year_problem(f"epfy_{spec}")
+    en = PortfolioEnum(12, ELEC_K, L)
+    blk = Block("all", *d, info=dict(getattr(solver, "split", {})))
+    return Problem(cell, "epfy", [blk], lambda V, A: solver(V), enum=lambda A: en(A), binary=False,
+                   regret_mode="aggregate")
+
+
 # ----------------------------------------------------------------------------- entry point
 _cache = {}
 
 
 def build(cell):
-    """cell id as in protocol/arms.py: vertex3:c1, vertex12:c2, sp:q4, knapsack:q8, elec:L10."""
+    """cell id as in protocol/arms.py: vertex3:c1, vertex12:c2, sp:q4, knapsack:q8, elec:L10, epfy:BE_L100."""
     if cell not in _cache:
         from protocol.cells import ELEC_MARKET
         fam = cell.split(":")[0]
@@ -264,6 +278,8 @@ def build(cell):
             _cache[cell] = _bench(cell)
         elif fam == "elec":
             _cache[cell] = _elec(cell, ELEC_MARKET)
+        elif fam == "epfy":
+            _cache[cell] = _epfy(cell)
         else:
             raise ValueError(cell)
     return _cache[cell]

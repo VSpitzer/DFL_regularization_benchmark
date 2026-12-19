@@ -19,14 +19,16 @@ from . import problems as PR
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default=os.path.join("results", "protocol"))
+    ap.add_argument("--root", default="")
+    ap.add_argument("--suite", default="main", choices=sorted(A.SUITES))
     a = ap.parse_args()
+    a.root = a.root or os.path.join("results", "protocol" if a.suite == "main" else f"protocol_{a.suite}")
     dd = os.path.join(a.root, "done")
     done = set(os.listdir(dd)) if os.path.isdir(dd) else set()
     h = lambda s: hashlib.md5(s.encode()).hexdigest()
-    sts = A.studies()
+    sts = A.studies(a.suite)
     n_done = sum(h(s.id) in done for s in sts)
-    n_base = sum(h(f"baseline|{c}") in done for c in A.CELLS)
+    n_base = sum(h(f"baseline|{c}") in done for c in A.SUITES[a.suite])
     exp_trials = sum(s.checkpoints[-1] for s in sts)
     exp_final = sum(len(S.FINAL_SEEDS) * len(s.checkpoints) * (PR.ELEC_BLOCKS if A.family(s.cell) == "elec" else 1)
                     for s in sts)
@@ -47,7 +49,7 @@ def main():
                 t = r.get("time", 0)
                 recent_trials += is_trial and now - t < 3600
                 last[r.get("worker")] = max(last.get(r.get("worker"), 0), t)
-    print(f"studies done {n_done}/{len(sts)}   baselines {n_base}/{len(A.CELLS)}")
+    print(f"studies done {n_done}/{len(sts)}   baselines {n_base}/{len(A.SUITES[a.suite])}")
     print(f"TPE trials {trials}/{exp_trials} ({100 * trials / exp_trials:.1f}%)   final runs {finals}/{exp_final}")
     print(f"last hour: {recent_trials} trials; workers active in the last 10 min: {sum(now - t < 600 for t in last.values())}")
     if recent_trials:

@@ -35,6 +35,7 @@ which the protocol does not use.
 
 ```
 pilot.sh, run_all.sh, stop_all.sh   short pilot / unattended full run / stop (Linux, macOS; launch.py elsewhere)
+pilot_epfy.sh, run_epfy.sh      the same for the epfy suite (earlier EPF portfolio, 5 markets)
 launch.py                       supervisor: N single-threaded workers, restarted if they crash
 run_protocol.py                 worker: TPE studies, fresh-seed re-training with diagnostics, sensitivity, baselines
 protocol/
@@ -43,7 +44,9 @@ protocol/
   cells.py                      electricity market of the portfolio cells
   problems.py                   the 15 cells as data blocks + exact solvers (X-vertex, sp, knapsack, electricity)
   trainer.py                    one training run: SPO+ / DPO / DBB with every option, diagnostics, baselines
-  freeze.py                     frozen_protocol.json + sha256 (the runner refuses to start if the code changed)
+  freeze.py                     frozen_protocol.json (+ frozen_epfy.json) + sha256 (the runner refuses to start if
+                                the code changed)
+  analyze.py                    the analysis of protocol section 5, from the exported results
   test_protocol.py              checks against the protocol document (run before every launch)
   estimate.py, status.py        time and output-size estimate from the pilot, progress of a run
   export.py                     packs a run into results/<run>_results.jsonl.gz (the file to copy back)
@@ -86,6 +89,23 @@ it. The working files in `results/protocol/` (`db/`: one Optuna sqlite file per 
 `claims/`, `done/`: the queue) are only needed to resume a run and can be deleted afterwards. Keep `results/` (or at
 least `--db-dir`) on a local disk, not on a synced folder such as OneDrive. After a change of the protocol code, `python -m protocol.freeze`
 re-freezes it (commit `protocol/frozen_protocol.json` before the first run).
+
+### The epfy suite (earlier EPF portfolio, 5 markets)
+
+The same arms, tuning and seeds as the electricity cells of the protocol, run on the EPF portfolio as first designed
+(`benchmarks/epf.py`, `epf_year_problem`: 12 two-hour blocks plus a peaking-unit lot on price levels, day-ahead
+forecast features, last three years with alternating-week validation / test), for BE, DE, FR, NP and PJM at
+L = 1, 10, 100: 15 cells, 945 TPE studies (C2 not run). It is a separate suite with its own frozen config
+(`protocol/frozen_epfy.json`) and results folder, and leaves the main protocol and its results untouched.
+
+```bash
+./pilot_epfy.sh          # pilot + time estimate (Windows: python launch.py --suite epfy --pilot)
+./run_epfy.sh            # the suite, unattended (Windows: python launch.py --suite epfy)
+python -m protocol.status --suite epfy
+python -m protocol.analyze results/protocol_epfy_results.jsonl.gz --out results/analysis_epfy
+```
+
+The file to copy back is `results/protocol_epfy_results.jsonl.gz`.
 
 Implementation choices where the protocol text leaves room are listed at the top of `protocol/arms.py`
 (C1 and C2 details, C3, the compute-matched DPO arm, the 128-trial continuation) and `protocol/problems.py`

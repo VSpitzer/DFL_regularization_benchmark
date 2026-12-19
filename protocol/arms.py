@@ -82,7 +82,16 @@ CELLS = (
     + [f"elec:L{L}" for L in (1, 10, 100)]
 )
 FAMILIES = {"vertex3": "X-vertex", "vertex12": "X-vertex", "sp": "shortest path", "knapsack": "knapsack",
-            "elec": "electricity portfolio"}
+            "elec": "electricity portfolio", "epfy": "epfy portfolio"}
+
+# --- extra suite: the earlier EPF portfolio ("epfy"), outside the frozen main protocol ---------------------------
+# The leveraged portfolio of benchmarks/epf.py as first designed: 12 two-hour blocks + a peaking-unit lot on price
+# levels, day-ahead forecast features, last three years (two to train, alternating weeks of the third for
+# validation / test), all 5 markets of Lago et al. (2021). Same arms, tuning and seeds as the electricity cells of
+# the main protocol (C2 not run), one data block per cell. Its own frozen file: protocol/frozen_epfy.json.
+EPFY_MARKETS = ("BE", "DE", "FR", "NP", "PJM")
+EPFY_CELLS = tuple(f"epfy:{mk}_L{L}" for mk in EPFY_MARKETS for L in (1, 10, 100))
+SUITES = {"main": tuple(CELLS), "epfy": EPFY_CELLS}
 
 
 def family(cell):
@@ -90,7 +99,9 @@ def family(cell):
 
 
 def applicable(arm, method, cell):
-    return method in arm.methods and family(cell) in arm.families
+    fam = family(cell)
+    fam = "elec" if fam == "epfy" else fam          # the epfy suite runs the arms of the electricity cells
+    return method in arm.methods and fam in arm.families
 
 
 def opts(arm, tn, clip=None, fix=None):
@@ -115,13 +126,13 @@ class Study:
 
 
 # relative cost of one run, for ordering the queue (heaviest first; measured by the pilot)
-COST = {"vertex3": 0.4, "vertex12": 0.4, "sp": 0.6, "knapsack": 0.9, "elec": 3 * 0.7}
+COST = {"vertex3": 0.4, "vertex12": 0.4, "sp": 0.6, "knapsack": 0.9, "elec": 3 * 0.7, "epfy": 0.7}
 METHOD_COST = {"SPO": 1.0, "DBB": 1.3, "DPO": 1.8}
 
 
-def studies():
+def studies(suite="main"):
     out = []
-    for cell in CELLS:
+    for cell in SUITES[suite]:
         for m in METHODS:
             for a in ARMS:
                 if not applicable(a, m, cell):

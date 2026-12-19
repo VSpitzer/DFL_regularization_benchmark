@@ -75,6 +75,18 @@ def test_vertex_solver():
         assert float(((Y * V).sum(1) - best).abs().max()) < 1e-4
 
 
+def test_epfy_suite():
+    assert len(A.EPFY_CELLS) == 15 and A.SUITES["main"] == tuple(A.CELLS)
+    sts = A.studies("epfy")
+    assert len(sts) == 15 * (7 + 8 + 6) * A.N_STUDIES, len(sts)       # the electricity cells' arms, C2 not run
+    assert {s.arm for s in sts if s.method == "SPO"} == {"A0", "A1", "A2", "A3", "C1", "C3", "R"}
+    for cell in ("epfy:BE_L100", "epfy:PJM_L10"):
+        prob = PR.build(cell)
+        assert len(prob.blocks) == 1 and prob.regret_mode == "aggregate"
+        assert PR.brute_force_check(prob) < 1e-4, "solver disagrees with brute force"
+        assert min(PR.leveraged_share(prob).values()) > 0
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):
