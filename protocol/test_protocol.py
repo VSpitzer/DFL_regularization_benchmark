@@ -87,6 +87,23 @@ def test_epfy_suite():
         assert min(PR.leveraged_share(prob).values()) > 0
 
 
+def test_extra_suites():
+    assert len(A.studies("epfyw")) == 10 * A.N_STUDIES and {s.arm for s in A.studies("epfyw")} == {"A2w"}
+    sts = A.studies("epfm")
+    assert len(sts) == 10 * 3 * A.N_STUDIES and {s.method for s in sts} == {"DBB"}
+    assert all(s.checkpoints == (A.N_TRIALS,) for s in sts)
+    prob = PR.build("epfm:DE_L100")
+    assert prob.blocks[0].Ctr.shape[1] == 15 and PR.brute_force_check(prob) < 1e-4
+
+
+def test_epfyn_suite():
+    sts = A.studies("epfyn")
+    assert len(sts) == 2 * len(A.studies("epfy")) and len(A.EPFYN_CELLS) == 30
+    for cell, m in (("epfy6:DE_L10", 7), ("epfy24:FR_L100", 25)):
+        prob = PR.build(cell)
+        assert prob.blocks[0].Ctr.shape[1] == m and PR.brute_force_check(prob) < 1e-4
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

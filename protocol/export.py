@@ -126,10 +126,11 @@ def load(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default=os.path.join("results", "protocol"))
+    ap.add_argument("--root", default="", help="default results/protocol, or results/protocol_<suite>")
     ap.add_argument("--out", default="")
     ap.add_argument("--suite", default="main", choices=sorted(A.SUITES))
     a = ap.parse_args()
+    a.root = a.root or os.path.join("results", "protocol" + ("" if a.suite == "main" else f"_{a.suite}"))
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.root)), os.path.basename(os.path.abspath(a.root))
                                 + "_results.jsonl.gz")
     m, size = export(a.root, out, a.suite)

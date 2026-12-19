@@ -1,0 +1,182 @@
+{
+ "arms": [
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "DBB: fix weighted by the true regret of the decision difference",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "weighted",
+   "methods": [
+    "DBB"
+   ],
+   "name": "A2w",
+   "ref": ""
+  }
+ ],
+ "cells": [
+  "epfy:BE_L10",
+  "epfy:BE_L100",
+  "epfy:DE_L10",
+  "epfy:DE_L100",
+  "epfy:FR_L10",
+  "epfy:FR_L100",
+  "epfy:NP_L10",
+  "epfy:NP_L100",
+  "epfy:PJM_L10",
+  "epfy:PJM_L100"
+ ],
+ "counts": {
+  "runs_final": 300,
+  "runs_search_approx": 12480,
+  "runs_sens": 450,
+  "runs_total_approx": 13230,
+  "studies": 30,
+  "studies_by_family": {
+   "epfy": 30
+  }
+ },
+ "problem": {
+  "blocks": 1,
+  "leverage": [
+   10,
+   100
+  ],
+  "markets": [
+   "BE",
+   "DE",
+   "FR",
+   "NP",
+   "PJM"
+  ],
+  "name": "epfy (benchmarks/epf.py epf_year_problem)",
+  "regret": "aggregate",
+  "split": "last 3 x 364 days: 2 years train, alternating weeks of the third for validation (even) and test (odd)"
+ },
+ "search_space": {
+  "epochs": 30,
+  "kappa": 1.0,
+  "lam_C2l": [
+   0.001,
+   10.0
+  ],
+  "lr": [
+   0.0001,
+   0.1
+  ],
+  "pert": [
+   0.01,
+   100.0
+  ],
+  "target_norm": [
+   false,
+   true
+  ]
+ },
+ "seeds": {
+  "diag_subset_seed": 300,
+  "final": [
+   100,
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109
+  ],
+  "select": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "sensitivity": [
+   200,
+   201,
+   202,
+   203,
+   204
+  ]
+ },
+ "studies": [
+  "epfy:BE_L10|DBB|A2w|rep0",
+  "epfy:BE_L10|DBB|A2w|rep1",
+  "epfy:BE_L10|DBB|A2w|rep2",
+  "epfy:BE_L100|DBB|A2w|rep0",
+  "epfy:BE_L100|DBB|A2w|rep1",
+  "epfy:BE_L100|DBB|A2w|rep2",
+  "epfy:DE_L10|DBB|A2w|rep0",
+  "epfy:DE_L10|DBB|A2w|rep1",
+  "epfy:DE_L10|DBB|A2w|rep2",
+  "epfy:DE_L100|DBB|A2w|rep0",
+  "epfy:DE_L100|DBB|A2w|rep1",
+  "epfy:DE_L100|DBB|A2w|rep2",
+  "epfy:FR_L10|DBB|A2w|rep0",
+  "epfy:FR_L10|DBB|A2w|rep1",
+  "epfy:FR_L10|DBB|A2w|rep2",
+  "epfy:FR_L100|DBB|A2w|rep0",
+  "epfy:FR_L100|DBB|A2w|rep1",
+  "epfy:FR_L100|DBB|A2w|rep2",
+  "epfy:NP_L10|DBB|A2w|rep0",
+  "epfy:NP_L10|DBB|A2w|rep1",
+  "epfy:NP_L10|DBB|A2w|rep2",
+  "epfy:NP_L100|DBB|A2w|rep0",
+  "epfy:NP_L100|DBB|A2w|rep1",
+  "epfy:NP_L100|DBB|A2w|rep2",
+  "epfy:PJM_L10|DBB|A2w|rep0",
+  "epfy:PJM_L10|DBB|A2w|rep1",
+  "epfy:PJM_L10|DBB|A2w|rep2",
+  "epfy:PJM_L100|DBB|A2w|rep0",
+  "epfy:PJM_L100|DBB|A2w|rep1",
+  "epfy:PJM_L100|DBB|A2w|rep2"
+ ],
+ "suite": "epfyw",
+ "trainer": {
+  "diag_epochs": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   10,
+   15,
+   20,
+   25,
+   30
+  ],
+  "diag_n": 256,
+  "diag_var_draws": 10,
+  "dpo_samples": 5,
+  "geom_steps": 5
+ },
+ "tuning": {
+  "halving": [
+   3,
+   10
+  ],
+  "n_random": 15,
+  "n_trials": 64,
+  "n_trials_long": 128,
+  "optimizer": "TPE (Optuna)",
+  "sens_grid": 9,
+  "studies": 3
+ }
+}

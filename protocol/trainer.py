@@ -11,7 +11,8 @@ Options (opts):
   clip   clipping r^c with kappa = KAPPA (protocol/arms.py)
   fix    "none"; "normalize" (A2: SPO+/DBB d_i / ||d_i||; DPO control variate y*(u) and each difference over its
          length); "cv" (A4, DPO: control variate only); "rescale" (C1: SPO+/DBB d_i / mean of the nonzero ||d_j||
-         of the batch; DPO control variate, s / mean of the nonzero ||W|| of the batch)
+         of the batch; DPO control variate, s / mean of the nonzero ||W|| of the batch); "weighted" (A2w, DBB
+         only: d_i / ||d_i|| * |c_i . d_i| / ||c_i||)
   ref    ""; "rn" (C2: normalization r^n); "l2p" (C2: L2 penalty lam ||theta||^2 / mean||c||); "geom" (C3, SPO+:
          geometric-margin loss of Proposition H.6, direction (y^ - y*) / ||y^ - y*||, y^ maximizing
          N(y) / ||y - y*||, N(y) = (pert u - c).(y - y*), over y with N > 0: exact enumeration on finite sets,
@@ -67,9 +68,11 @@ def _rescale(d):
     return d / n[nz].mean() if bool(nz.any()) else d
 
 
-def _fix_dir(d, fix):
+def _fix_dir(d, fix, c=None):
     if fix == "normalize":
         return _unit(d)
+    if fix == "weighted":          # A2w: unit difference weighted by its true regret |c . d| / ||c||
+        return _unit(d) * (c * d).sum(-1, keepdim=True).abs() / c.norm(dim=-1, keepdim=True).clamp_min(1e-30)
     if fix == "rescale":
         return _rescale(d)
     return d
@@ -152,7 +155,7 @@ def directions(prob, method, opts, u, c, s, Aux, pert, n_samples, g, B_div):
         yh = prob.solve(ud, Aux)
         yp = prob.solve(ud + pert * c / B_div, Aux)
         d = (yp - yh) / pert
-        return _fix_dir(d, fix), -1.0, {"w": yp - yh}
+        return _fix_dir(d, fix, c), -1.0, {"w": yp - yh}
     ns = n_samples + (1 if opts.get("extra_sample") else 0)
     B, m = ud.shape
     Z = torch.randn((ns, B, m), generator=g)

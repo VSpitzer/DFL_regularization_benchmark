@@ -36,6 +36,7 @@ which the protocol does not use.
 ```
 pilot.sh, run_all.sh, stop_all.sh   short pilot / unattended full run / stop (Linux, macOS; launch.py elsewhere)
 pilot_epfy.sh, run_epfy.sh      the same for the epfy suite (earlier EPF portfolio, 5 markets)
+pilot_epfyn.sh, run_epfyn.sh    the same for the epfyn suite (epfy with 6 and 24 items)
 launch.py                       supervisor: N single-threaded workers, restarted if they crash
 run_protocol.py                 worker: TPE studies, fresh-seed re-training with diagnostics, sensitivity, baselines
 protocol/
@@ -106,6 +107,51 @@ python -m protocol.analyze results/protocol_epfy_results.jsonl.gz --out results/
 ```
 
 The file to copy back is `results/protocol_epfy_results.jsonl.gz`.
+
+### The epfyw suite (regret-weighted fix for DBB)
+
+One extra arm, A2w: DBB with each decision difference set to unit length and weighted by its true regret,
+d_i / ||d_i|| * |c_i . d_i| / ||c_i|| (A2 sets every difference to unit length). It runs on the 10 epfy cells at
+L = 10 and 100 (30 studies, own frozen config `protocol/frozen_epfyw.json`), and is compared, paired by study and
+seed, with the epfy suite's A0, A2, A1 and R runs:
+
+```bash
+python run_protocol.py --suite epfyw --worker 0      # one process per worker (or: python launch.py --suite epfyw)
+python -m protocol.export --suite epfyw
+python -m protocol.analyze_w results/protocol_epfy_results.jsonl.gz results/protocol_epfyw_results.jsonl.gz --out results/analysis_epfyw
+```
+
+### The epfm suite (several futures lots, DBB)
+
+The epfy portfolio with three futures lots instead of one (`protocol/problems.py`, `EPFM_FUTURES`): the baseload lot
+of epfy (strike at the 84th percentile of the training days, leverage L), and a peak-hours (08:00-20:00) and an
+off-peak lot, each with the strike at the 97th percentile and leverage 3 L, profitable on 0.3-2.5% of the training
+days: costly, rarely right decisions, like the far vertex of X-vertex. A lot is one distinct block or one futures lot
+(500 feasible decisions, exact solver). DBB only, arms A0, A2 and A2w at 64 trials, 5 markets x L = 10, 100
+(90 studies, `protocol/frozen_epfm.json`):
+
+```bash
+python run_protocol.py --suite epfm --worker 0       # one process per worker (or: python launch.py --suite epfm)
+python -m protocol.export --suite epfm
+python -m protocol.analyze_w results/protocol_epfm_results.jsonl.gz --out results/analysis_epfm
+```
+
+### The epfyn suite (epfy with 6 and 24 items)
+
+The epfy portfolio with 6 (four-hour blocks) and 24 (hourly) items in place of the 12 two-hour blocks
+(`protocol/problems.py`, `epfy_items_data`; with 12 items it reproduces epfy exactly). Everything else is epfy's:
+markets, L = 1, 10, 100, K = 3 lots, peaking lot and strike, split, features (the 12-block day-ahead forecasts, so
+that only the decision problem changes), all arms, tuning and seeds. 30 cells, 1890 studies, own frozen config
+`protocol/frozen_epfyn.json`; about twice the compute of the epfy suite.
+
+```bash
+./pilot_epfyn.sh         # pilot + time estimate (Windows: python launch.py --suite epfyn --pilot)
+./run_epfyn.sh           # the suite, unattended (Windows: python launch.py --suite epfyn)
+python -m protocol.status --suite epfyn
+python -m protocol.analyze results/protocol_epfyn_results.jsonl.gz --out results/analysis_epfyn
+```
+
+The file to copy back is `results/protocol_epfyn_results.jsonl.gz`.
 
 Implementation choices where the protocol text leaves room are listed at the top of `protocol/arms.py`
 (C1 and C2 details, C3, the compute-matched DPO arm, the 128-trial continuation) and `protocol/problems.py`

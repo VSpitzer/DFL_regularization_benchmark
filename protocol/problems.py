@@ -261,6 +261,126 @@ def _epfy(cell):
                    regret_mode="aggregate")
 
 
+# ----------------------------------------------------------------------------- epfyn suite (6 and 24 items)
+def epfy_items_data(market, n_items):
+    """epf_year_problem with n_items delivery blocks of 24 / n_items hours (6: four-hour blocks, 24: hours) in place
+    of the 12 two-hour blocks. Everything else as epfy: the same days, split, features (the 12-block day-ahead
+    forecasts, so that only the decision problem changes), peaking lot and strike (84th percentile of the training
+    days' daily mean price). Costs (n, n_items + 1)."""
+    from epf import load_market, features
+    dates, P, E = load_market(market)
+    X0 = features(market, dates, E)
+    nd = len(P)
+    a0, a = nd - 3 * 364, nd - 364
+    blocks = P.reshape(nd, n_items, 24 // n_items).mean(2)
+    U = P.mean(1)
+    C = np.c_[blocks, U - np.quantile(U[a0:a], 0.84)]
+    mu, sd = X0[a0:a].mean(0), X0[a0:a].std(0) + 1e-9
+    X = (X0 - mu) / sd
+    third = np.arange(a, nd)
+    week = (third - a) // 7
+    va, te = third[week % 2 == 0], third[week % 2 == 1]
+    return X[a0:a], C[a0:a], X[va], C[va], X[te], C[te]
+
+
+def _epfyn(cell):
+    """cell 'epfy6:<MARKET>_L<L>' or 'epfy24:<MARKET>_L<L>'."""
+    from pyepo_benchmark import LeveragedPortfolioSolver
+    fam, spec = cell.split(":")
+    n = int(fam[len("epfy"):])
+    market, L = spec.split("_L")[0], float(spec.split("_L")[1])
+    solver = LeveragedPortfolioSolver(n, ELEC_K, L)
+    en = PortfolioEnum(n, ELEC_K, L)
+    blk = Block("all", *epfy_items_data(market, n))
+    return Problem(cell, fam, [blk], lambda V, A: solver(V), enum=lambda A: en(A), binary=False,
+                   regret_mode="aggregate")
+
+
+# ----------------------------------------------------------------------------- epfm suite (several futures)
+# The epfy portfolio with three futures lots instead of one, so that some long decision differences lead to rarely
+# profitable, costly choices (the "far vertex" of X-vertex): f0 the baseload lot of epfy (strike at the 84th
+# percentile of the training days, leverage L), f1 a peak-hours lot (08:00-20:00) and f2 an off-peak lot, each with
+# the strike at the 97th percentile of its training-day price and leverage 3 L. A lot is one distinct block or one
+# futures lot (a futures lot can be repeated). Costs: block prices, then (underlying_f - strike_f).
+EPFM_FUTURES = ((tuple(range(24)), 0.84, 1.0), (tuple(range(8, 20)), 0.97, 3.0),
+                (tuple(range(0, 8)) + tuple(range(20, 24)), 0.97, 3.0))
+
+
+class MultiFuturesSolver:
+    """Exact solver: K lots, each a distinct asset (weight 1/K, value r_i / K) or a lot of futures f (notional
+    lev_f / K, value lev_f e_f / K, repeatable). Optimum: v = max_f lev_f e_f; take the top assets with r_i > v (at
+    most K) and fill the remaining lots with the best futures."""
+
+    def __init__(self, m, K, lev):
+        self.m, self.K, self.lev = m, K, np.asarray(lev, dtype=np.float64)
+
+    def __call__(self, V):
+        Vn = V.detach().cpu().numpy().astype(np.float64)
+        A, E = Vn[:, :self.m], Vn[:, self.m:] * self.lev
+        f = E.argmax(1)
+        v = E[np.arange(len(Vn)), f]
+        order = np.argsort(-A, axis=1)[:, :self.K]
+        take = np.take_along_axis(A, order, 1) > v[:, None]
+        Y = np.zeros_like(Vn)
+        rows = np.repeat(np.arange(len(Vn)), self.K)
+        Y[rows, order.ravel()] = take.ravel() / self.K
+        Y[np.arange(len(Vn)), self.m + f] = self.lev[f] * (self.K - take.sum(1)) / self.K
+        return torch.from_numpy(Y).float()
+
+
+class MultiFuturesEnum:
+    """All feasible decisions of MultiFuturesSolver(m, K, lev): a set S of at most K distinct assets and a multiset
+    of K - |S| futures lots."""
+
+    def __init__(self, m, K, lev):
+        F = len(lev)
+        rows = []
+        for k in range(K + 1):
+            for S in itertools.combinations(range(m), k):
+                for fl in itertools.combinations_with_replacement(range(F), K - k):
+                    y = np.zeros(m + F)
+                    y[list(S)] = 1.0 / K
+                    for f in fl:
+                        y[m + f] += lev[f] / K
+                    rows.append(y)
+        self.Y = torch.tensor(np.array(rows), dtype=torch.float32)
+
+    def __call__(self, A_or_B):
+        B = A_or_B if isinstance(A_or_B, int) else len(A_or_B)
+        return self.Y.unsqueeze(0).expand(B, -1, -1)
+
+
+def epfm_problem_data(market, L):
+    """Same days, features and split as benchmarks/epf.py epf_year_problem; costs (n, 12 + 3)."""
+    from epf import load_market, features
+    dates, P, E = load_market(market)
+    X0 = features(market, dates, E)
+    nd = len(P)
+    a0, a = nd - 3 * 364, nd - 364
+    cols = [P.reshape(nd, 12, 2).mean(2)]
+    for hours, q, _ in EPFM_FUTURES:
+        U = P[:, list(hours)].mean(1)
+        cols.append((U - np.quantile(U[a0:a], q))[:, None])
+    C = np.concatenate(cols, 1)
+    mu, sd = X0[a0:a].mean(0), X0[a0:a].std(0) + 1e-9
+    X = (X0 - mu) / sd
+    third = np.arange(a, nd)
+    week = (third - a) // 7
+    va, te = third[week % 2 == 0], third[week % 2 == 1]
+    lev = [L * k for _, _, k in EPFM_FUTURES]
+    return (X[a0:a], C[a0:a], X[va], C[va], X[te], C[te]), MultiFuturesSolver(12, ELEC_K, lev), \
+        MultiFuturesEnum(12, ELEC_K, lev)
+
+
+def _epfm(cell):
+    spec = cell.split(":")[1]
+    market, L = spec.split("_L")[0], float(spec.split("_L")[1])
+    d, solver, en = epfm_problem_data(market, L)
+    blk = Block("all", *d)
+    return Problem(cell, "epfm", [blk], lambda V, A: solver(V), enum=lambda A: en(A), binary=False,
+                   regret_mode="aggregate")
+
+
 # ----------------------------------------------------------------------------- entry point
 _cache = {}
 
@@ -278,6 +398,10 @@ def build(cell):
             _cache[cell] = _bench(cell)
         elif fam == "elec":
             _cache[cell] = _elec(cell, ELEC_MARKET)
+        elif fam in ("epfy6", "epfy24"):
+            _cache[cell] = _epfyn(cell)
+        elif fam == "epfm":
+            _cache[cell] = _epfm(cell)
         elif fam == "epfy":
             _cache[cell] = _epfy(cell)
         else:

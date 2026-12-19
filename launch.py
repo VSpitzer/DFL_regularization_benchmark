@@ -4,6 +4,7 @@ at most MAX_RESTARTS times). Cross-platform (Linux, macOS, Windows).
     python launch.py --pilot --workers 20          # short pilot, then prints the time estimate of the full run
     python launch.py --workers 20                  # the full protocol (see run_all.sh for an unattended start)
     python launch.py --suite epfy                  # the earlier EPF portfolio suite (see run_epfy.sh)
+    python launch.py --suite epfyn                 # epfy with 6 and 24 items (see run_epfyn.sh)
 
 When the workers are done, the results are packed into results/<run>_results.jsonl.gz (protocol/export.py): the
 one file to copy back.
@@ -38,7 +39,7 @@ def main():
     ap.add_argument("--workers", type=int, default=min(MAX_CPUS, os.cpu_count() or 1),
                     help=f"number of single-threaded workers (at most {MAX_CPUS})")
     ap.add_argument("--pilot", action="store_true")
-    ap.add_argument("--suite", default="main", choices=("main", "epfy"))
+    ap.add_argument("--suite", default="main", choices=("main", "epfy", "epfyw", "epfm", "epfyn"))
     ap.add_argument("--root", default="")
     ap.add_argument("--db-dir", default="")
     ap.add_argument("--skip-checks", action="store_true")

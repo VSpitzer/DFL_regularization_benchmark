@@ -16,7 +16,9 @@ from . import trainer as T
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "frozen_protocol.json")
-OUT_SUITE = {"main": OUT, "epfy": os.path.join(HERE, "frozen_epfy.json")}
+OUT_SUITE = {"main": OUT, "epfy": os.path.join(HERE, "frozen_epfy.json"),
+             "epfyw": os.path.join(HERE, "frozen_epfyw.json"), "epfm": os.path.join(HERE, "frozen_epfm.json"),
+             "epfyn": os.path.join(HERE, "frozen_epfyn.json")}
 
 
 def n_blocks(cell):
@@ -79,6 +81,23 @@ def _build_suite(suite, sts, ids, runs, by_family):
                counts={"studies": len(sts), "studies_by_family": dict(by_family),
                        "runs_search_approx": int(runs["search"]), "runs_final": int(runs["final"]),
                        "runs_sens": int(runs["sens"]), "runs_total_approx": int(sum(runs.values()))})
+    sel = A.SUITE_ARMS.get(suite)
+    if isinstance(sel, tuple):
+        cfg["arms"] = list(sel)
+        cfg["methods"] = list(A.SUITE_METHODS.get(suite, A.METHODS))
+        cfg["checkpoints"] = [A.N_TRIALS]
+    if suite == "epfyn":
+        cfg["problem"].update(name="epfy with 6 (four-hour blocks) and 24 (hourly) items (protocol/problems.py "
+                              "epfy_items_data); features, strike and split as epfy", items=[6, 24])
+    if suite == "epfm":
+        cfg["problem"].update(name="epfm (protocol/problems.py epfm_problem_data): epfy with three futures lots",
+                              futures=[dict(hours=list(h), strike_quantile=q, leverage_x_L=k)
+                                       for h, q, k in PR.EPFM_FUTURES])
+        cfg["problem"]["leverage"] = [10, 100]
+    if sel == "extra":
+        cfg["arms"] = [dict(vars(a), methods=list(a.methods), families=list(a.families),
+                            checkpoints=list(a.checkpoints)) for a in A.EXTRA_ARMS]
+        cfg["problem"]["leverage"] = sorted({int(c.split("_L")[1]) for c in A.SUITES[suite]})
     return cfg
 
 

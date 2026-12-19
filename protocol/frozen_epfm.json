@@ -1,0 +1,297 @@
+{
+ "arms": [
+  "A0",
+  "A2",
+  "A2w"
+ ],
+ "cells": [
+  "epfm:BE_L10",
+  "epfm:BE_L100",
+  "epfm:DE_L10",
+  "epfm:DE_L100",
+  "epfm:FR_L10",
+  "epfm:FR_L100",
+  "epfm:NP_L10",
+  "epfm:NP_L100",
+  "epfm:PJM_L10",
+  "epfm:PJM_L100"
+ ],
+ "checkpoints": [
+  64
+ ],
+ "counts": {
+  "runs_final": 900,
+  "runs_search_approx": 37440,
+  "runs_sens": 1350,
+  "runs_total_approx": 39690,
+  "studies": 90,
+  "studies_by_family": {
+   "epfm": 90
+  }
+ },
+ "methods": [
+  "DBB"
+ ],
+ "problem": {
+  "blocks": 1,
+  "futures": [
+   {
+    "hours": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23
+    ],
+    "leverage_x_L": 1.0,
+    "strike_quantile": 0.84
+   },
+   {
+    "hours": [
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19
+    ],
+    "leverage_x_L": 3.0,
+    "strike_quantile": 0.97
+   },
+   {
+    "hours": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     20,
+     21,
+     22,
+     23
+    ],
+    "leverage_x_L": 3.0,
+    "strike_quantile": 0.97
+   }
+  ],
+  "leverage": [
+   10,
+   100
+  ],
+  "markets": [
+   "BE",
+   "DE",
+   "FR",
+   "NP",
+   "PJM"
+  ],
+  "name": "epfm (protocol/problems.py epfm_problem_data): epfy with three futures lots",
+  "regret": "aggregate",
+  "split": "last 3 x 364 days: 2 years train, alternating weeks of the third for validation (even) and test (odd)"
+ },
+ "search_space": {
+  "epochs": 30,
+  "kappa": 1.0,
+  "lam_C2l": [
+   0.001,
+   10.0
+  ],
+  "lr": [
+   0.0001,
+   0.1
+  ],
+  "pert": [
+   0.01,
+   100.0
+  ],
+  "target_norm": [
+   false,
+   true
+  ]
+ },
+ "seeds": {
+  "diag_subset_seed": 300,
+  "final": [
+   100,
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109
+  ],
+  "select": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "sensitivity": [
+   200,
+   201,
+   202,
+   203,
+   204
+  ]
+ },
+ "studies": [
+  "epfm:BE_L10|DBB|A0|rep0",
+  "epfm:BE_L10|DBB|A0|rep1",
+  "epfm:BE_L10|DBB|A0|rep2",
+  "epfm:BE_L10|DBB|A2|rep0",
+  "epfm:BE_L10|DBB|A2|rep1",
+  "epfm:BE_L10|DBB|A2|rep2",
+  "epfm:BE_L10|DBB|A2w|rep0",
+  "epfm:BE_L10|DBB|A2w|rep1",
+  "epfm:BE_L10|DBB|A2w|rep2",
+  "epfm:BE_L100|DBB|A0|rep0",
+  "epfm:BE_L100|DBB|A0|rep1",
+  "epfm:BE_L100|DBB|A0|rep2",
+  "epfm:BE_L100|DBB|A2|rep0",
+  "epfm:BE_L100|DBB|A2|rep1",
+  "epfm:BE_L100|DBB|A2|rep2",
+  "epfm:BE_L100|DBB|A2w|rep0",
+  "epfm:BE_L100|DBB|A2w|rep1",
+  "epfm:BE_L100|DBB|A2w|rep2",
+  "epfm:DE_L10|DBB|A0|rep0",
+  "epfm:DE_L10|DBB|A0|rep1",
+  "epfm:DE_L10|DBB|A0|rep2",
+  "epfm:DE_L10|DBB|A2|rep0",
+  "epfm:DE_L10|DBB|A2|rep1",
+  "epfm:DE_L10|DBB|A2|rep2",
+  "epfm:DE_L10|DBB|A2w|rep0",
+  "epfm:DE_L10|DBB|A2w|rep1",
+  "epfm:DE_L10|DBB|A2w|rep2",
+  "epfm:DE_L100|DBB|A0|rep0",
+  "epfm:DE_L100|DBB|A0|rep1",
+  "epfm:DE_L100|DBB|A0|rep2",
+  "epfm:DE_L100|DBB|A2|rep0",
+  "epfm:DE_L100|DBB|A2|rep1",
+  "epfm:DE_L100|DBB|A2|rep2",
+  "epfm:DE_L100|DBB|A2w|rep0",
+  "epfm:DE_L100|DBB|A2w|rep1",
+  "epfm:DE_L100|DBB|A2w|rep2",
+  "epfm:FR_L10|DBB|A0|rep0",
+  "epfm:FR_L10|DBB|A0|rep1",
+  "epfm:FR_L10|DBB|A0|rep2",
+  "epfm:FR_L10|DBB|A2|rep0",
+  "epfm:FR_L10|DBB|A2|rep1",
+  "epfm:FR_L10|DBB|A2|rep2",
+  "epfm:FR_L10|DBB|A2w|rep0",
+  "epfm:FR_L10|DBB|A2w|rep1",
+  "epfm:FR_L10|DBB|A2w|rep2",
+  "epfm:FR_L100|DBB|A0|rep0",
+  "epfm:FR_L100|DBB|A0|rep1",
+  "epfm:FR_L100|DBB|A0|rep2",
+  "epfm:FR_L100|DBB|A2|rep0",
+  "epfm:FR_L100|DBB|A2|rep1",
+  "epfm:FR_L100|DBB|A2|rep2",
+  "epfm:FR_L100|DBB|A2w|rep0",
+  "epfm:FR_L100|DBB|A2w|rep1",
+  "epfm:FR_L100|DBB|A2w|rep2",
+  "epfm:NP_L10|DBB|A0|rep0",
+  "epfm:NP_L10|DBB|A0|rep1",
+  "epfm:NP_L10|DBB|A0|rep2",
+  "epfm:NP_L10|DBB|A2|rep0",
+  "epfm:NP_L10|DBB|A2|rep1",
+  "epfm:NP_L10|DBB|A2|rep2",
+  "epfm:NP_L10|DBB|A2w|rep0",
+  "epfm:NP_L10|DBB|A2w|rep1",
+  "epfm:NP_L10|DBB|A2w|rep2",
+  "epfm:NP_L100|DBB|A0|rep0",
+  "epfm:NP_L100|DBB|A0|rep1",
+  "epfm:NP_L100|DBB|A0|rep2",
+  "epfm:NP_L100|DBB|A2|rep0",
+  "epfm:NP_L100|DBB|A2|rep1",
+  "epfm:NP_L100|DBB|A2|rep2",
+  "epfm:NP_L100|DBB|A2w|rep0",
+  "epfm:NP_L100|DBB|A2w|rep1",
+  "epfm:NP_L100|DBB|A2w|rep2",
+  "epfm:PJM_L10|DBB|A0|rep0",
+  "epfm:PJM_L10|DBB|A0|rep1",
+  "epfm:PJM_L10|DBB|A0|rep2",
+  "epfm:PJM_L10|DBB|A2|rep0",
+  "epfm:PJM_L10|DBB|A2|rep1",
+  "epfm:PJM_L10|DBB|A2|rep2",
+  "epfm:PJM_L10|DBB|A2w|rep0",
+  "epfm:PJM_L10|DBB|A2w|rep1",
+  "epfm:PJM_L10|DBB|A2w|rep2",
+  "epfm:PJM_L100|DBB|A0|rep0",
+  "epfm:PJM_L100|DBB|A0|rep1",
+  "epfm:PJM_L100|DBB|A0|rep2",
+  "epfm:PJM_L100|DBB|A2|rep0",
+  "epfm:PJM_L100|DBB|A2|rep1",
+  "epfm:PJM_L100|DBB|A2|rep2",
+  "epfm:PJM_L100|DBB|A2w|rep0",
+  "epfm:PJM_L100|DBB|A2w|rep1",
+  "epfm:PJM_L100|DBB|A2w|rep2"
+ ],
+ "suite": "epfm",
+ "trainer": {
+  "diag_epochs": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   10,
+   15,
+   20,
+   25,
+   30
+  ],
+  "diag_n": 256,
+  "diag_var_draws": 10,
+  "dpo_samples": 5,
+  "geom_steps": 5
+ },
+ "tuning": {
+  "halving": [
+   3,
+   10
+  ],
+  "n_random": 15,
+  "n_trials": 64,
+  "n_trials_long": 128,
+  "optimizer": "TPE (Optuna)",
+  "sens_grid": 9,
+  "studies": 3
+ }
+}

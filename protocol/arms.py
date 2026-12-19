@@ -73,7 +73,14 @@ ARMS = (
     Arm("R", "recipe-HPO: TPE also toggles clipping and fix", "searched", "searched", dims=5,
         checkpoints=(N_TRIALS, N_TRIALS_LONG)),
 )
-ARM = {a.name: a for a in ARMS}
+# Extra arms, outside the frozen protocols (suite "epfyw" only): DBB with the fix weighted by the true regret of
+# each decision difference, d_i / ||d_i|| * |c_i . d_i| / ||c_i|| (pyepo_benchmark._gx mode "c"): unit length as
+# in A2, but an expensive mistake keeps a large weight.
+EXTRA_ARMS = (
+    Arm("A2w", "DBB: fix weighted by the true regret of the decision difference", False, "weighted",
+        methods=("DBB",)),
+)
+ARM = {a.name: a for a in ARMS + EXTRA_ARMS}
 
 # --- cells (section 3) ------------------------------------------------------------------------------------------
 CELLS = (
@@ -91,7 +98,18 @@ FAMILIES = {"vertex3": "X-vertex", "vertex12": "X-vertex", "sp": "shortest path"
 # the main protocol (C2 not run), one data block per cell. Its own frozen file: protocol/frozen_epfy.json.
 EPFY_MARKETS = ("BE", "DE", "FR", "NP", "PJM")
 EPFY_CELLS = tuple(f"epfy:{mk}_L{L}" for mk in EPFY_MARKETS for L in (1, 10, 100))
-SUITES = {"main": tuple(CELLS), "epfy": EPFY_CELLS}
+# "epfyw": the regret-weighted fix (EXTRA_ARMS) on the epfy cells at L = 10 and 100, paired with the epfy suite's
+# A0 / A2 / R runs (same cells, seeds and tuning). Its own frozen file: protocol/frozen_epfyw.json.
+EPFYW_CELLS = tuple(c for c in EPFY_CELLS if not c.endswith("_L1"))
+# "epfm": the epfy portfolio with three futures lots, two of them rarely profitable at 3 L (problems.py,
+# EPFM_FUTURES), L = 10 and 100; DBB only, arms A0, A2 and A2w at 64 trials. Own frozen file: frozen_epfm.json.
+EPFM_CELLS = tuple(f"epfm:{mk}_L{L}" for mk in EPFY_MARKETS for L in (10, 100))
+# "epfyn": the epfy portfolio with 6 (four-hour blocks) and 24 (hourly) items instead of 12, same markets, leverage,
+# arms, tuning and seeds as epfy (problems.py, epfy_items_data). Own frozen file: frozen_epfyn.json.
+EPFYN_CELLS = tuple(f"epfy{n}:{mk}_L{L}" for n in (6, 24) for mk in EPFY_MARKETS for L in (1, 10, 100))
+SUITES = {"main": tuple(CELLS), "epfy": EPFY_CELLS, "epfyw": EPFYW_CELLS, "epfm": EPFM_CELLS, "epfyn": EPFYN_CELLS}
+SUITE_ARMS = {"epfyw": "extra", "epfm": ("A0", "A2", "A2w")}
+SUITE_METHODS = {"epfm": ("DBB",)}
 
 
 def family(cell):
@@ -100,7 +118,7 @@ def family(cell):
 
 def applicable(arm, method, cell):
     fam = family(cell)
-    fam = "elec" if fam == "epfy" else fam          # the epfy suite runs the arms of the electricity cells
+    fam = "elec" if fam in ("epfy", "epfm", "epfy6", "epfy24") else fam   # epfy suites: the electricity cells' arms
     return method in arm.methods and fam in arm.families
 
 
@@ -126,18 +144,21 @@ class Study:
 
 
 # relative cost of one run, for ordering the queue (heaviest first; measured by the pilot)
-COST = {"vertex3": 0.4, "vertex12": 0.4, "sp": 0.6, "knapsack": 0.9, "elec": 3 * 0.7, "epfy": 0.7}
+COST = {"vertex3": 0.4, "vertex12": 0.4, "sp": 0.6, "knapsack": 0.9, "elec": 3 * 0.7, "epfy": 0.7, "epfm": 0.7, "epfy6": 0.6, "epfy24": 1.0}
 METHOD_COST = {"SPO": 1.0, "DBB": 1.3, "DPO": 1.8}
 
 
 def studies(suite="main"):
     out = []
+    sel = SUITE_ARMS.get(suite)
+    arms = EXTRA_ARMS if sel == "extra" else tuple(ARM[n] for n in sel) if sel else ARMS
     for cell in SUITES[suite]:
-        for m in METHODS:
-            for a in ARMS:
+        for m in SUITE_METHODS.get(suite, METHODS):
+            for a in arms:
                 if not applicable(a, m, cell):
                     continue
+                ck = (N_TRIALS,) if isinstance(sel, tuple) else a.checkpoints     # listed arms: 64 trials only
                 for r in range(N_STUDIES):
-                    out.append(Study(f"{cell}|{m}|{a.name}|rep{r}", cell, m, a.name, r, a.checkpoints, a.dims))
+                    out.append(Study(f"{cell}|{m}|{a.name}|rep{r}", cell, m, a.name, r, ck, a.dims))
     key = lambda s: -(COST[family(s.cell)] * METHOD_COST[s.method] * s.checkpoints[-1])
     return sorted(out, key=key)
