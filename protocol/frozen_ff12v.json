@@ -1,0 +1,577 @@
+{
+ "arms": [
+  {
+   "checkpoints": [
+    64,
+    128
+   ],
+   "clip": false,
+   "description": "standard method",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "none",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "A0",
+   "ref": ""
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": true,
+   "description": "clipping only, kappa = 1",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "none",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "A1",
+   "ref": ""
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "gradient fix only",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "normalize",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "A2",
+   "ref": ""
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": true,
+   "description": "clipping + fix",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "normalize",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "A3",
+   "ref": ""
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "DPO only: control variate without length normalization",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "cv",
+   "methods": [
+    "DPO"
+   ],
+   "name": "A4",
+   "ref": ""
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "DPO only: standard method with one extra perturbation sample (compute-matched)",
+   "dims": 3,
+   "extra_sample": true,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "none",
+   "methods": [
+    "DPO"
+   ],
+   "name": "A0s",
+   "ref": ""
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "control: fix replaced by a constant rescale (batch-mean ||g||)",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "rescale",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "C1",
+   "ref": ""
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "reference: normalization r^n (Sahoo et al.)",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack"
+   ],
+   "fix": "none",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "C2n",
+   "ref": "rn"
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "reference: L2 penalty",
+   "dims": 4,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack"
+   ],
+   "fix": "none",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "C2l",
+   "ref": "l2p"
+  },
+  {
+   "checkpoints": [
+    64
+   ],
+   "clip": false,
+   "description": "SPO+ only: geometric-margin loss (Propositions H.6, H.7)",
+   "dims": 3,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "none",
+   "methods": [
+    "SPO"
+   ],
+   "name": "C3",
+   "ref": "geom"
+  },
+  {
+   "checkpoints": [
+    64,
+    128
+   ],
+   "clip": "searched",
+   "description": "recipe-HPO: TPE also toggles clipping and fix",
+   "dims": 5,
+   "extra_sample": false,
+   "families": [
+    "vertex3",
+    "vertex12",
+    "sp",
+    "knapsack",
+    "elec"
+   ],
+   "fix": "searched",
+   "methods": [
+    "SPO",
+    "DPO",
+    "DBB"
+   ],
+   "name": "R",
+   "ref": ""
+  }
+ ],
+ "cells": [
+  "ff12v:L1",
+  "ff12v:L10",
+  "ff12v:L100"
+ ],
+ "counts": {
+  "runs_final": 2430,
+  "runs_search_approx": 101088,
+  "runs_sens": 2835,
+  "runs_total_approx": 106353,
+  "studies": 189,
+  "studies_by_family": {
+   "ff12v": 189
+  }
+ },
+ "problem": {
+  "costs": "next week's realized volatility (annualised %); market variance swap: L * (market realized volatility - 84th percentile of the training weeks)",
+  "data_sha256": {
+   "12_Industry_Portfolios_daily_CSV.zip": "0c26ec29d943a559afe70205947e7053ab5d97687c808dea7da5fb0958c76d08",
+   "F-F_Research_Data_Factors_daily_CSV.zip": "22ddbe90cb8a14084074524f6c5c2b7d64f79ae31c7575143cefc0e68e0199fa"
+  },
+  "leverage": [
+   1,
+   10,
+   100
+  ],
+  "lots": 3,
+  "name": "ff12v (protocol/problems.py ff12v_problem_data): the leveraged portfolio on the weekly realized volatilities of the Fama-French 12 industry portfolios",
+  "periods": {
+   "third": [
+    "2020-01-01",
+    "2025-12-31"
+   ],
+   "train": [
+    "2000-01-01",
+    "2019-12-31"
+   ]
+  }
+ },
+ "search_space": {
+  "epochs": 30,
+  "kappa": 1.0,
+  "lam_C2l": [
+   0.001,
+   10.0
+  ],
+  "lr": [
+   0.0001,
+   0.1
+  ],
+  "pert": [
+   0.01,
+   100.0
+  ],
+  "target_norm": [
+   false,
+   true
+  ]
+ },
+ "seeds": {
+  "diag_subset_seed": 300,
+  "final": [
+   100,
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109
+  ],
+  "select": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "sensitivity": [
+   200,
+   201,
+   202,
+   203,
+   204
+  ]
+ },
+ "studies": [
+  "ff12v:L1|DPO|A0|rep0",
+  "ff12v:L1|DPO|A0|rep1",
+  "ff12v:L1|DPO|A0|rep2",
+  "ff12v:L1|DPO|R|rep0",
+  "ff12v:L1|DPO|R|rep1",
+  "ff12v:L1|DPO|R|rep2",
+  "ff12v:L10|DPO|A0|rep0",
+  "ff12v:L10|DPO|A0|rep1",
+  "ff12v:L10|DPO|A0|rep2",
+  "ff12v:L10|DPO|R|rep0",
+  "ff12v:L10|DPO|R|rep1",
+  "ff12v:L10|DPO|R|rep2",
+  "ff12v:L100|DPO|A0|rep0",
+  "ff12v:L100|DPO|A0|rep1",
+  "ff12v:L100|DPO|A0|rep2",
+  "ff12v:L100|DPO|R|rep0",
+  "ff12v:L100|DPO|R|rep1",
+  "ff12v:L100|DPO|R|rep2",
+  "ff12v:L1|DBB|A0|rep0",
+  "ff12v:L1|DBB|A0|rep1",
+  "ff12v:L1|DBB|A0|rep2",
+  "ff12v:L1|DBB|R|rep0",
+  "ff12v:L1|DBB|R|rep1",
+  "ff12v:L1|DBB|R|rep2",
+  "ff12v:L10|DBB|A0|rep0",
+  "ff12v:L10|DBB|A0|rep1",
+  "ff12v:L10|DBB|A0|rep2",
+  "ff12v:L10|DBB|R|rep0",
+  "ff12v:L10|DBB|R|rep1",
+  "ff12v:L10|DBB|R|rep2",
+  "ff12v:L100|DBB|A0|rep0",
+  "ff12v:L100|DBB|A0|rep1",
+  "ff12v:L100|DBB|A0|rep2",
+  "ff12v:L100|DBB|R|rep0",
+  "ff12v:L100|DBB|R|rep1",
+  "ff12v:L100|DBB|R|rep2",
+  "ff12v:L1|SPO|A0|rep0",
+  "ff12v:L1|SPO|A0|rep1",
+  "ff12v:L1|SPO|A0|rep2",
+  "ff12v:L1|SPO|R|rep0",
+  "ff12v:L1|SPO|R|rep1",
+  "ff12v:L1|SPO|R|rep2",
+  "ff12v:L10|SPO|A0|rep0",
+  "ff12v:L10|SPO|A0|rep1",
+  "ff12v:L10|SPO|A0|rep2",
+  "ff12v:L10|SPO|R|rep0",
+  "ff12v:L10|SPO|R|rep1",
+  "ff12v:L10|SPO|R|rep2",
+  "ff12v:L100|SPO|A0|rep0",
+  "ff12v:L100|SPO|A0|rep1",
+  "ff12v:L100|SPO|A0|rep2",
+  "ff12v:L100|SPO|R|rep0",
+  "ff12v:L100|SPO|R|rep1",
+  "ff12v:L100|SPO|R|rep2",
+  "ff12v:L1|DPO|A1|rep0",
+  "ff12v:L1|DPO|A1|rep1",
+  "ff12v:L1|DPO|A1|rep2",
+  "ff12v:L1|DPO|A2|rep0",
+  "ff12v:L1|DPO|A2|rep1",
+  "ff12v:L1|DPO|A2|rep2",
+  "ff12v:L1|DPO|A3|rep0",
+  "ff12v:L1|DPO|A3|rep1",
+  "ff12v:L1|DPO|A3|rep2",
+  "ff12v:L1|DPO|A4|rep0",
+  "ff12v:L1|DPO|A4|rep1",
+  "ff12v:L1|DPO|A4|rep2",
+  "ff12v:L1|DPO|A0s|rep0",
+  "ff12v:L1|DPO|A0s|rep1",
+  "ff12v:L1|DPO|A0s|rep2",
+  "ff12v:L1|DPO|C1|rep0",
+  "ff12v:L1|DPO|C1|rep1",
+  "ff12v:L1|DPO|C1|rep2",
+  "ff12v:L10|DPO|A1|rep0",
+  "ff12v:L10|DPO|A1|rep1",
+  "ff12v:L10|DPO|A1|rep2",
+  "ff12v:L10|DPO|A2|rep0",
+  "ff12v:L10|DPO|A2|rep1",
+  "ff12v:L10|DPO|A2|rep2",
+  "ff12v:L10|DPO|A3|rep0",
+  "ff12v:L10|DPO|A3|rep1",
+  "ff12v:L10|DPO|A3|rep2",
+  "ff12v:L10|DPO|A4|rep0",
+  "ff12v:L10|DPO|A4|rep1",
+  "ff12v:L10|DPO|A4|rep2",
+  "ff12v:L10|DPO|A0s|rep0",
+  "ff12v:L10|DPO|A0s|rep1",
+  "ff12v:L10|DPO|A0s|rep2",
+  "ff12v:L10|DPO|C1|rep0",
+  "ff12v:L10|DPO|C1|rep1",
+  "ff12v:L10|DPO|C1|rep2",
+  "ff12v:L100|DPO|A1|rep0",
+  "ff12v:L100|DPO|A1|rep1",
+  "ff12v:L100|DPO|A1|rep2",
+  "ff12v:L100|DPO|A2|rep0",
+  "ff12v:L100|DPO|A2|rep1",
+  "ff12v:L100|DPO|A2|rep2",
+  "ff12v:L100|DPO|A3|rep0",
+  "ff12v:L100|DPO|A3|rep1",
+  "ff12v:L100|DPO|A3|rep2",
+  "ff12v:L100|DPO|A4|rep0",
+  "ff12v:L100|DPO|A4|rep1",
+  "ff12v:L100|DPO|A4|rep2",
+  "ff12v:L100|DPO|A0s|rep0",
+  "ff12v:L100|DPO|A0s|rep1",
+  "ff12v:L100|DPO|A0s|rep2",
+  "ff12v:L100|DPO|C1|rep0",
+  "ff12v:L100|DPO|C1|rep1",
+  "ff12v:L100|DPO|C1|rep2",
+  "ff12v:L1|DBB|A1|rep0",
+  "ff12v:L1|DBB|A1|rep1",
+  "ff12v:L1|DBB|A1|rep2",
+  "ff12v:L1|DBB|A2|rep0",
+  "ff12v:L1|DBB|A2|rep1",
+  "ff12v:L1|DBB|A2|rep2",
+  "ff12v:L1|DBB|A3|rep0",
+  "ff12v:L1|DBB|A3|rep1",
+  "ff12v:L1|DBB|A3|rep2",
+  "ff12v:L1|DBB|C1|rep0",
+  "ff12v:L1|DBB|C1|rep1",
+  "ff12v:L1|DBB|C1|rep2",
+  "ff12v:L10|DBB|A1|rep0",
+  "ff12v:L10|DBB|A1|rep1",
+  "ff12v:L10|DBB|A1|rep2",
+  "ff12v:L10|DBB|A2|rep0",
+  "ff12v:L10|DBB|A2|rep1",
+  "ff12v:L10|DBB|A2|rep2",
+  "ff12v:L10|DBB|A3|rep0",
+  "ff12v:L10|DBB|A3|rep1",
+  "ff12v:L10|DBB|A3|rep2",
+  "ff12v:L10|DBB|C1|rep0",
+  "ff12v:L10|DBB|C1|rep1",
+  "ff12v:L10|DBB|C1|rep2",
+  "ff12v:L100|DBB|A1|rep0",
+  "ff12v:L100|DBB|A1|rep1",
+  "ff12v:L100|DBB|A1|rep2",
+  "ff12v:L100|DBB|A2|rep0",
+  "ff12v:L100|DBB|A2|rep1",
+  "ff12v:L100|DBB|A2|rep2",
+  "ff12v:L100|DBB|A3|rep0",
+  "ff12v:L100|DBB|A3|rep1",
+  "ff12v:L100|DBB|A3|rep2",
+  "ff12v:L100|DBB|C1|rep0",
+  "ff12v:L100|DBB|C1|rep1",
+  "ff12v:L100|DBB|C1|rep2",
+  "ff12v:L1|SPO|A1|rep0",
+  "ff12v:L1|SPO|A1|rep1",
+  "ff12v:L1|SPO|A1|rep2",
+  "ff12v:L1|SPO|A2|rep0",
+  "ff12v:L1|SPO|A2|rep1",
+  "ff12v:L1|SPO|A2|rep2",
+  "ff12v:L1|SPO|A3|rep0",
+  "ff12v:L1|SPO|A3|rep1",
+  "ff12v:L1|SPO|A3|rep2",
+  "ff12v:L1|SPO|C1|rep0",
+  "ff12v:L1|SPO|C1|rep1",
+  "ff12v:L1|SPO|C1|rep2",
+  "ff12v:L1|SPO|C3|rep0",
+  "ff12v:L1|SPO|C3|rep1",
+  "ff12v:L1|SPO|C3|rep2",
+  "ff12v:L10|SPO|A1|rep0",
+  "ff12v:L10|SPO|A1|rep1",
+  "ff12v:L10|SPO|A1|rep2",
+  "ff12v:L10|SPO|A2|rep0",
+  "ff12v:L10|SPO|A2|rep1",
+  "ff12v:L10|SPO|A2|rep2",
+  "ff12v:L10|SPO|A3|rep0",
+  "ff12v:L10|SPO|A3|rep1",
+  "ff12v:L10|SPO|A3|rep2",
+  "ff12v:L10|SPO|C1|rep0",
+  "ff12v:L10|SPO|C1|rep1",
+  "ff12v:L10|SPO|C1|rep2",
+  "ff12v:L10|SPO|C3|rep0",
+  "ff12v:L10|SPO|C3|rep1",
+  "ff12v:L10|SPO|C3|rep2",
+  "ff12v:L100|SPO|A1|rep0",
+  "ff12v:L100|SPO|A1|rep1",
+  "ff12v:L100|SPO|A1|rep2",
+  "ff12v:L100|SPO|A2|rep0",
+  "ff12v:L100|SPO|A2|rep1",
+  "ff12v:L100|SPO|A2|rep2",
+  "ff12v:L100|SPO|A3|rep0",
+  "ff12v:L100|SPO|A3|rep1",
+  "ff12v:L100|SPO|A3|rep2",
+  "ff12v:L100|SPO|C1|rep0",
+  "ff12v:L100|SPO|C1|rep1",
+  "ff12v:L100|SPO|C1|rep2",
+  "ff12v:L100|SPO|C3|rep0",
+  "ff12v:L100|SPO|C3|rep1",
+  "ff12v:L100|SPO|C3|rep2"
+ ],
+ "suite": "ff12v",
+ "trainer": {
+  "diag_epochs": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   10,
+   15,
+   20,
+   25,
+   30
+  ],
+  "diag_n": 256,
+  "diag_var_draws": 10,
+  "dpo_samples": 5,
+  "geom_steps": 5
+ },
+ "tuning": {
+  "halving": [
+   3,
+   10
+  ],
+  "n_random": 15,
+  "n_trials": 64,
+  "n_trials_long": 128,
+  "optimizer": "TPE (Optuna)",
+  "sens_grid": 9,
+  "studies": 3
+ }
+}

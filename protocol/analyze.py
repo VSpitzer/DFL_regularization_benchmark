@@ -5,6 +5,7 @@
     python -m protocol.analyze results/protocol_epfyn_results.jsonl.gz --out results/analysis_epfyn
     python -m protocol.analyze results/protocol_spx_results.jsonl.gz --out results/analysis_spx
     python -m protocol.analyze results/protocol_ff12_results.jsonl.gz --out results/analysis_ff12
+    python -m protocol.analyze results/protocol_ff12v_results.jsonl.gz --out results/analysis_ff12v
 (the epfy suite: one family, so no predictor test; cells are reported per market and leverage)
 
 Reads the exported results (protocol/export.py) and writes CSV and JSON tables (bestsofar.json: TPE best-so-far curves):
@@ -39,10 +40,10 @@ from scipy.stats import wilcoxon, spearmanr, rankdata
 
 FAM4 = {"vertex3": "X-vertex", "vertex12": "X-vertex", "sp": "shortest path", "knapsack": "knapsack",
         "elec": "electricity", "epfy": "epfy portfolio", "epfm": "epfm portfolio",
-        "epfy6": "epfy 6 items", "epfy24": "epfy 24 items", "spx": "S&P 500 portfolio", "ff12": "FF12 portfolio"}
+        "epfy6": "epfy 6 items", "epfy24": "epfy 24 items", "spx": "S&P 500 portfolio", "ff12": "FF12 portfolio", "ff12v": "FF12 volatility"}
 FAM3 = {"vertex3": "X-vertex", "vertex12": "X-vertex", "sp": "benchmarks", "knapsack": "benchmarks",
         "elec": "electricity", "epfy": "epfy portfolio", "epfm": "epfm portfolio",
-        "epfy6": "epfy 6 items", "epfy24": "epfy 24 items", "spx": "S&P 500 portfolio", "ff12": "FF12 portfolio"}
+        "epfy6": "epfy 6 items", "epfy24": "epfy 24 items", "spx": "S&P 500 portfolio", "ff12": "FF12 portfolio", "ff12v": "FF12 volatility"}
 FAMS = ("X-vertex", "shortest path", "knapsack", "electricity")
 METHODS = ("SPO", "DPO", "DBB")
 ARMS = ("A1", "A2", "A3", "A4", "A0s", "C1", "C2n", "C2l", "C3", "R")
@@ -358,7 +359,7 @@ def main():
     global FAMS
     present = {FAM4[r["cell"].split(":")[0]] for r in recs if r.get("stage") == "final"}
     FAMS = tuple(f for f in ("X-vertex", "shortest path", "knapsack", "electricity", "epfy portfolio", "epfy 6 items",
-                                "epfy 24 items", "S&P 500 portfolio", "FF12 portfolio") if f in present)
+                                "epfy 24 items", "S&P 500 portfolio", "FF12 portfolio", "FF12 volatility") if f in present)
     df = final_table(recs)
     runs = per_run(df)
     ls = baselines(recs)

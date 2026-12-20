@@ -39,6 +39,7 @@ pilot_epfy.sh, run_epfy.sh      the same for the epfy suite (earlier EPF portfol
 pilot_epfyn.sh, run_epfyn.sh    the same for the epfyn suite (epfy with 6 and 24 items)
 pilot_spx.sh, run_spx.sh        the same for the spx suite (the portfolio on S&P 500 data)
 pilot_ff12.sh, run_ff12.sh      the same for the ff12 suite (the portfolio on the Fama-French 12 industries)
+pilot_ff12v.sh, run_ff12v.sh    the same for the ff12v suite (the same data, weekly realized volatilities)
 launch.py                       supervisor: N single-threaded workers, restarted if they crash
 run_protocol.py                 worker: TPE studies, fresh-seed re-training with diagnostics, sensitivity, baselines
 protocol/
@@ -193,6 +194,25 @@ python -m protocol.analyze results/protocol_ff12_results.jsonl.gz --out results/
 ```
 
 The file to copy back is `results/protocol_ff12_results.jsonl.gz`.
+
+### The ff12v suite (the same data, weekly realized volatilities: epfy-like)
+
+An epfy-like version on the same two files (`protocol/problems.py`, `ff12v_problem_data`): positive, spiky costs with
+informative features, as epfy's price levels and day-ahead forecasts. Weekly decisions; item cost: next week's
+realized volatility of each industry (annualised %, from its daily returns); leveraged lot: a market variance swap
+paying L x (market realized volatility - strike), strike at the 84th percentile of the training weeks; K = 3 lots,
+L = 1, 10, 100. Features at the end of week t (41): the realized volatility of the last 1, 4 and 13 weeks of each
+industry and the market, plus the week of the year. Train on 2000-2019 (1042 weeks); 2020-2025 split by alternating
+weeks into validation and test (157 / 156 weeks). All arms, tuning and seeds as epfy (189 studies,
+`protocol/frozen_ff12v.json`, which records the data files' SHA-256).
+
+```bash
+./pilot_ff12v.sh         # pilot + time estimate (Windows: python launch.py --suite ff12v --pilot)
+./run_ff12v.sh           # the suite, unattended (Windows: python launch.py --suite ff12v)
+python -m protocol.analyze results/protocol_ff12v_results.jsonl.gz --out results/analysis_ff12v
+```
+
+The file to copy back is `results/protocol_ff12v_results.jsonl.gz`.
 
 Implementation choices where the protocol text leaves room are listed at the top of `protocol/arms.py`
 (C1 and C2 details, C3, the compute-matched DPO arm, the 128-trial continuation) and `protocol/problems.py`

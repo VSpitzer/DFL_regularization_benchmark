@@ -19,7 +19,7 @@ OUT = os.path.join(HERE, "frozen_protocol.json")
 OUT_SUITE = {"main": OUT, "epfy": os.path.join(HERE, "frozen_epfy.json"),
              "epfyw": os.path.join(HERE, "frozen_epfyw.json"), "epfm": os.path.join(HERE, "frozen_epfm.json"),
              "epfyn": os.path.join(HERE, "frozen_epfyn.json"), "spx": os.path.join(HERE, "frozen_spx.json"),
-             "ff12": os.path.join(HERE, "frozen_ff12.json")}
+             "ff12": os.path.join(HERE, "frozen_ff12.json"), "ff12v": os.path.join(HERE, "frozen_ff12v.json")}
 
 
 def n_blocks(cell):
@@ -102,6 +102,12 @@ def _build_suite(suite, sts, ids, runs, by_family):
                               costs="next-day industry returns (%); market future: L * (Mkt-RF - 84th percentile of "
                               "the training days' Mkt-RF)", lots=PR.ELEC_K, leverage=[1, 10, 100],
                               periods=PR.FF_PERIODS, data_sha256=PR.ff_files_sha256())
+    if suite == "ff12v":
+        cfg["problem"] = dict(name="ff12v (protocol/problems.py ff12v_problem_data): the leveraged portfolio on the "
+                              "weekly realized volatilities of the Fama-French 12 industry portfolios",
+                              costs="next week's realized volatility (annualised %); market variance swap: L * (market "
+                              "realized volatility - 84th percentile of the training weeks)", lots=PR.ELEC_K,
+                              leverage=[1, 10, 100], periods=PR.FF12V_PERIODS, data_sha256=PR.ff_files_sha256())
     if suite == "epfm":
         cfg["problem"].update(name="epfm (protocol/problems.py epfm_problem_data): epfy with three futures lots",
                               futures=[dict(hours=list(h), strike_quantile=q, leverage_x_L=k)

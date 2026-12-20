@@ -427,14 +427,52 @@ def ff_files_sha256():
     return out
 
 
+# ff12v: the epfy-like version on the same files. Weekly decisions; item i's cost is next week's realized volatility
+# of industry i (annualised %, sqrt(52 * sum of squared daily returns)); the leveraged lot is a market variance swap
+# paying L * (market realized volatility - strike), strike at the 84th percentile of the training weeks. Features at
+# the end of week t: the realized volatility of the last 1, 4 and 13 weeks of each industry and the market (HAR)
+# and the week of the year (sin, cos): 41 features. Train 2000-2019; 2020-2025 split by alternating weeks into
+# validation (even) and test (odd). Weeks with fewer than 3 trading days are dropped.
+FF12V_PERIODS = dict(train=("2000-01-01", "2019-12-31"), third=("2020-01-01", "2025-12-31"))
+
+
+@functools.lru_cache(maxsize=None)
+def ff12v_problem_data(strike_q=0.84):
+    import pandas as pd
+    ind, fac = ff12_frames()
+    R = pd.concat([ind, (fac["Mkt-RF"] + fac["RF"]).rename("MKT")], axis=1)
+    g = R.groupby(pd.Grouper(freq="W-FRI"))
+    n = g.size()
+    RV = np.sqrt((R ** 2).groupby(pd.Grouper(freq="W-FRI")).sum() * 52)[n >= 3]
+    F = pd.concat([RV, RV.rolling(4).mean(), RV.rolling(13).mean()], axis=1)
+    t = RV.index
+    woy = t.isocalendar().week.values.astype(float)
+    X0 = np.c_[F.values, np.sin(2 * np.pi * woy / 52), np.cos(2 * np.pi * woy / 52)]
+    nxt = RV.shift(-1).values
+    ok = ~np.isnan(X0).any(1) & ~np.isnan(nxt).any(1)
+    (a, b), (c, d) = FF12V_PERIODS["train"], FF12V_PERIODS["third"]
+    tr = np.where((t >= a) & (t <= b) & ok)[0]
+    third = np.where((t >= c) & (t <= d) & ok)[0]
+    if t[third[-1]] < pd.Timestamp(d) - pd.Timedelta(days=14):
+        raise ValueError(f"FF files end at {R.index[-1].date()}: they must cover {c} to {d}")
+    q = np.quantile(nxt[tr, -1], strike_q)
+    C = np.c_[nxt[:, :-1], nxt[:, -1] - q]
+    mu, sd = X0[tr].mean(0), X0[tr].std(0) + 1e-9
+    X = (X0 - mu) / sd
+    k = np.arange(len(third))
+    va, te = third[k % 2 == 0], third[k % 2 == 1]
+    return X[tr], C[tr], X[va], C[va], X[te], C[te]
+
+
 def _ff12(cell):
-    """cell 'ff12:L<L>'."""
+    """cell 'ff12:L<L>' (returns) or 'ff12v:L<L>' (realized volatility)."""
     from pyepo_benchmark import LeveragedPortfolioSolver
     L = float(cell.split(":L")[1])
     solver = LeveragedPortfolioSolver(12, ELEC_K, L)
     en = PortfolioEnum(12, ELEC_K, L)
-    blk = Block("all", *ff12_problem_data())
-    return Problem(cell, "ff12", [blk], lambda V, A: solver(V), enum=lambda A: en(A), binary=False,
+    fam = cell.split(":")[0]
+    blk = Block("all", *(ff12v_problem_data() if fam == "ff12v" else ff12_problem_data()))
+    return Problem(cell, fam, [blk], lambda V, A: solver(V), enum=lambda A: en(A), binary=False,
                    regret_mode="aggregate")
 
 
@@ -540,7 +578,7 @@ def build(cell):
             _cache[cell] = _bench(cell)
         elif fam == "elec":
             _cache[cell] = _elec(cell, ELEC_MARKET)
-        elif fam == "ff12":
+        elif fam in ("ff12", "ff12v"):
             _cache[cell] = _ff12(cell)
         elif fam == "spx":
             _cache[cell] = _spx(cell)

@@ -116,9 +116,11 @@ def test_ff12_suite():
     if not all(PR.ff_files_sha256().values()):
         print("skip ff12 data checks: FF_industry_returns/ has no data files")
         return
-    prob = PR.build("ff12:L100")
-    assert prob.blocks[0].Ctr.shape[1] == 13 and PR.brute_force_check(prob) < 1e-4
-    assert 0.05 < PR.leveraged_share(prob)["all/train"] < 0.5
+    for cell in ("ff12:L100", "ff12v:L100"):
+        prob = PR.build(cell)
+        assert prob.blocks[0].Ctr.shape[1] == 13 and PR.brute_force_check(prob) < 1e-4
+        assert 0.05 < PR.leveraged_share(prob)["all/train"] < 0.5
+    assert len(A.studies("ff12v")) == len(A.studies("ff12"))
 
 
 if __name__ == "__main__":
