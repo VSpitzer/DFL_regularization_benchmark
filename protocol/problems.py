@@ -342,6 +342,102 @@ def _spx(cell):
                    regret_mode="aggregate")
 
 
+# ----------------------------------------------------------------------------- ff12 suite (Fama-French industries)
+# The leveraged portfolio on the Fama-French 12 industry portfolios (Kenneth French's data library, daily,
+# value-weighted returns in %), files in FF_industry_returns/ (see its README for the download). Items: the 12
+# industries; leveraged lot: a market future paying L * (market excess return Mkt-RF - strike), strike at the 84th
+# percentile of the training days' Mkt-RF. Train 2010-2019; 2020-2025 split by alternating weeks into validation
+# (even weeks) and test (odd weeks). Features at the close of day t, for each industry and the market: the returns
+# over 1, 5 and 20 days and the 20-day volatility, plus day of week and of year (sin, cos): 56 features.
+FF_DIR = os.path.join(ROOT, "FF_industry_returns")
+FF_FILES = {"industries": "12_Industry_Portfolios_daily_CSV.zip", "factors": "F-F_Research_Data_Factors_daily_CSV.zip"}
+FF_PERIODS = dict(train=("2010-01-01", "2019-12-31"), third=("2020-01-01", "2025-12-31"))
+
+
+def read_french_csv(path):
+    """First table of a Kenneth French data-library CSV (zipped or not): rows YYYYMMDD, values in %. The industry
+    file's first table holds the value-weighted returns."""
+    import io, zipfile
+    import pandas as pd
+    if path.endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            text = z.read(z.namelist()[0]).decode("latin-1")
+    else:
+        text = open(path, encoding="latin-1").read()
+    lines = text.splitlines()
+    i = next(k for k, l in enumerate(lines) if l.split(",")[0].strip().lower() in ("", "date") and len(l.split(",")) > 2)
+    cols = [c.strip() for c in lines[i].split(",")[1:]]
+    rows = []
+    for l in lines[i + 1:]:
+        f = [x.strip() for x in l.split(",")]
+        if not (len(f[0]) == 8 and f[0].isdigit()):
+            break
+        rows.append([f[0]] + [float(x) for x in f[1:len(cols) + 1]])
+    df = pd.DataFrame(rows, columns=["date"] + cols)
+    df["date"] = pd.to_datetime(df["date"], format="%Y%m%d")
+    return df.set_index("date")
+
+
+@functools.lru_cache(maxsize=None)
+def ff12_frames():
+    ind = read_french_csv(os.path.join(FF_DIR, FF_FILES["industries"]))
+    fac = read_french_csv(os.path.join(FF_DIR, FF_FILES["factors"]))
+    ix = ind.index.intersection(fac.index)
+    ind, fac = ind.loc[ix], fac.loc[ix]
+    assert ind.shape[1] == 12 and {"Mkt-RF", "RF"} <= set(fac.columns)
+    assert (ind.abs() < 99).all().all(), "missing values (-99.99) in the industry returns"
+    return ind, fac
+
+
+@functools.lru_cache(maxsize=None)
+def ff12_problem_data(strike_q=0.84):
+    import pandas as pd
+    ind, fac = ff12_frames()
+    mkt = (fac["Mkt-RF"] + fac["RF"]).rename("MKT")
+    R = pd.concat([ind, mkt], axis=1)
+    feats = [R, R.rolling(5).sum(), R.rolling(20).sum(), R.rolling(20).std()]
+    t = R.index
+    dow, doy = t.dayofweek.values, t.dayofyear.values
+    cal = np.c_[np.sin(2 * np.pi * dow / 5), np.cos(2 * np.pi * dow / 5),
+                np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)]
+    X0 = np.c_[np.concatenate([f.values for f in feats], 1), cal]
+    nxt_ind = ind.shift(-1).values                         # day t+1 returns, decided at the close of day t
+    nxt_ex = fac["Mkt-RF"].shift(-1).values
+    (a, b), (c, d) = FF_PERIODS["train"], FF_PERIODS["third"]
+    ok = ~np.isnan(nxt_ind).any(1) & ~np.isnan(nxt_ex)
+    tr = np.where((t >= a) & (t <= b) & ok)[0]
+    third = np.where((t >= c) & (t <= d) & ok)[0]
+    if t[third[-1]] < pd.Timestamp(d) - pd.Timedelta(days=10):
+        raise ValueError(f"FF files end at {t[-1].date()}: they must cover {c} to {d}")
+    q = np.quantile(nxt_ex[tr], strike_q)
+    C = np.c_[nxt_ind, nxt_ex - q]
+    mu, sd = X0[tr].mean(0), X0[tr].std(0) + 1e-9
+    X = (X0 - mu) / sd
+    week = ((t[third] - t[third[0]]).days // 7).values
+    va, te = third[week % 2 == 0], third[week % 2 == 1]
+    return X[tr], C[tr], X[va], C[va], X[te], C[te]
+
+
+def ff_files_sha256():
+    import hashlib
+    out = {}
+    for k, f in FF_FILES.items():
+        p = os.path.join(FF_DIR, f)
+        out[f] = hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.exists(p) else None
+    return out
+
+
+def _ff12(cell):
+    """cell 'ff12:L<L>'."""
+    from pyepo_benchmark import LeveragedPortfolioSolver
+    L = float(cell.split(":L")[1])
+    solver = LeveragedPortfolioSolver(12, ELEC_K, L)
+    en = PortfolioEnum(12, ELEC_K, L)
+    blk = Block("all", *ff12_problem_data())
+    return Problem(cell, "ff12", [blk], lambda V, A: solver(V), enum=lambda A: en(A), binary=False,
+                   regret_mode="aggregate")
+
+
 # ----------------------------------------------------------------------------- epfm suite (several futures)
 # The epfy portfolio with three futures lots instead of one, so that some long decision differences lead to rarely
 # profitable, costly choices (the "far vertex" of X-vertex): f0 the baseload lot of epfy (strike at the 84th
@@ -444,6 +540,8 @@ def build(cell):
             _cache[cell] = _bench(cell)
         elif fam == "elec":
             _cache[cell] = _elec(cell, ELEC_MARKET)
+        elif fam == "ff12":
+            _cache[cell] = _ff12(cell)
         elif fam == "spx":
             _cache[cell] = _spx(cell)
         elif fam in ("epfy6", "epfy24"):

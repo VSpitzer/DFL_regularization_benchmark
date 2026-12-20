@@ -134,3 +134,7 @@ dmypy.json
 
 # protocol runs (working files and exported results)
 results/
+
+# Fama-French data (download, see FF_industry_returns/README.md)
+FF_industry_returns/*.zip
+FF_industry_returns/*/

@@ -38,6 +38,7 @@ pilot.sh, run_all.sh, stop_all.sh   short pilot / unattended full run / stop (Li
 pilot_epfy.sh, run_epfy.sh      the same for the epfy suite (earlier EPF portfolio, 5 markets)
 pilot_epfyn.sh, run_epfyn.sh    the same for the epfyn suite (epfy with 6 and 24 items)
 pilot_spx.sh, run_spx.sh        the same for the spx suite (the portfolio on S&P 500 data)
+pilot_ff12.sh, run_ff12.sh      the same for the ff12 suite (the portfolio on the Fama-French 12 industries)
 launch.py                       supervisor: N single-threaded workers, restarted if they crash
 run_protocol.py                 worker: TPE studies, fresh-seed re-training with diagnostics, sensitivity, baselines
 protocol/
@@ -65,6 +66,7 @@ benchmarks/
   epf.py                        electricity-price portfolio (data loading, features, split)
 Electricity_prices/             BE.csv, DE.csv, FR.csv, NP.csv, PJM.csv (Lago et al., 2021)
 SP500_prices/                   20 S&P 500 stocks and the index, daily, 1990-2022 (from skfolio; see its README)
+FF_industry_returns/            Fama-French 12 industries and factors, daily (downloaded; see its README)
 theory/                         notes on the theory
 ```
 
@@ -172,6 +174,25 @@ python -m protocol.analyze results/protocol_spx_results.jsonl.gz --out results/a
 ```
 
 The file to copy back is `results/protocol_spx_results.jsonl.gz`.
+
+### The ff12 suite (the portfolio on the Fama-French 12 industries)
+
+The same leveraged portfolio on the Fama-French 12 industry portfolios (daily, value-weighted; `protocol/problems.py`,
+`ff12_problem_data`), free of survivorship bias. Items: the 12 industries; costs: next-day returns in %; leveraged lot:
+a market future paying L x (Mkt-RF - strike), strike at the 84th percentile of the training days' Mkt-RF; K = 3 lots,
+L = 1, 10, 100. Features at the close of day t (56): for each industry and the market, the 1-, 5- and 20-day returns
+and the 20-day volatility, plus day of week and of year. Train on 2010-2019; 2020-2025 split by alternating weeks into
+validation and test. All arms, tuning and seeds as epfy (189 studies, `protocol/frozen_ff12.json`). The two data files
+are downloaded, not committed: see `FF_industry_returns/README.md`; the run checks their SHA-256 against the frozen
+config.
+
+```bash
+./pilot_ff12.sh          # pilot + time estimate (Windows: python launch.py --suite ff12 --pilot)
+./run_ff12.sh            # the suite, unattended (Windows: python launch.py --suite ff12)
+python -m protocol.analyze results/protocol_ff12_results.jsonl.gz --out results/analysis_ff12
+```
+
+The file to copy back is `results/protocol_ff12_results.jsonl.gz`.
 
 Implementation choices where the protocol text leaves room are listed at the top of `protocol/arms.py`
 (C1 and C2 details, C3, the compute-matched DPO arm, the 128-trial continuation) and `protocol/problems.py`
