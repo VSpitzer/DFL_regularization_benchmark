@@ -45,7 +45,7 @@ from protocol.freeze import build, digest, OUT_SUITE  # noqa: E402
 TS = optuna.trial.TrialState
 PILOT_CELLS = {"main": ("vertex3:c3", "vertex12:c3", "sp:q4", "knapsack:q4", "elec:L10"),
                "epfy": ("epfy:BE_L100", "epfy:DE_L10"), "epfyw": ("epfy:FR_L100",), "epfm": ("epfm:FR_L100",),
-               "epfyn": ("epfy6:BE_L100", "epfy24:BE_L100")}
+               "epfyn": ("epfy6:BE_L100", "epfy24:BE_L100"), "spx": ("spx:L10",)}
 PILOT = dict(trials=6, trials_long=8, random=3, final_seeds=2, sens_points=3, sens_seeds=1)
 
 

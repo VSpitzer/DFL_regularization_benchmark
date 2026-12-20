@@ -37,6 +37,7 @@ which the protocol does not use.
 pilot.sh, run_all.sh, stop_all.sh   short pilot / unattended full run / stop (Linux, macOS; launch.py elsewhere)
 pilot_epfy.sh, run_epfy.sh      the same for the epfy suite (earlier EPF portfolio, 5 markets)
 pilot_epfyn.sh, run_epfyn.sh    the same for the epfyn suite (epfy with 6 and 24 items)
+pilot_spx.sh, run_spx.sh        the same for the spx suite (the portfolio on S&P 500 data)
 launch.py                       supervisor: N single-threaded workers, restarted if they crash
 run_protocol.py                 worker: TPE studies, fresh-seed re-training with diagnostics, sensitivity, baselines
 protocol/
@@ -63,6 +64,7 @@ benchmarks/
   regularizers.py               clipping and the other regularizations
   epf.py                        electricity-price portfolio (data loading, features, split)
 Electricity_prices/             BE.csv, DE.csv, FR.csv, NP.csv, PJM.csv (Lago et al., 2021)
+SP500_prices/                   20 S&P 500 stocks and the index, daily, 1990-2022 (from skfolio; see its README)
 theory/                         notes on the theory
 ```
 
@@ -152,6 +154,24 @@ python -m protocol.analyze results/protocol_epfyn_results.jsonl.gz --out results
 ```
 
 The file to copy back is `results/protocol_epfyn_results.jsonl.gz`.
+
+### The spx suite (the portfolio on S&P 500 data)
+
+The same leveraged portfolio on stock data (`protocol/problems.py`, `spx_problem_data`; data in `SP500_prices/`,
+copied from the skfolio package). Items: 12 S&P 500 stocks (AAPL, MSFT, JPM, BAC, XOM, CVX, JNJ, UNH, PG, KO, HD,
+WMT); costs: next-day returns in %; leveraged lot: an S&P 500 index future paying L x (index return - strike), strike
+at the 84th percentile of the training days' index returns; K = 3 lots, L = 1, 10, 100. Features at the close of
+day t (56): for each stock and the index, the 1-, 5- and 20-day returns and the 20-day volatility, plus day of week
+and of year. Train on 2010-2019; 2020-2022 split by alternating weeks into validation and test. All arms, tuning and
+seeds as epfy (189 studies, `protocol/frozen_spx.json`).
+
+```bash
+./pilot_spx.sh           # pilot + time estimate (Windows: python launch.py --suite spx --pilot)
+./run_spx.sh             # the suite, unattended (Windows: python launch.py --suite spx)
+python -m protocol.analyze results/protocol_spx_results.jsonl.gz --out results/analysis_spx
+```
+
+The file to copy back is `results/protocol_spx_results.jsonl.gz`.
 
 Implementation choices where the protocol text leaves room are listed at the top of `protocol/arms.py`
 (C1 and C2 details, C3, the compute-matched DPO arm, the 128-trial continuation) and `protocol/problems.py`

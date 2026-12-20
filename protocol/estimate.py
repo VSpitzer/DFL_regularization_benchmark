@@ -77,7 +77,7 @@ def main():
         core += c
         by_fam[fam] += c
     print("seconds per training run in the pilot (search / final with diagnostics):")
-    for fam in ("vertex3", "vertex12", "sp", "knapsack", "elec", "epfy", "epfm", "epfy6", "epfy24"):
+    for fam in ("vertex3", "vertex12", "sp", "knapsack", "elec", "epfy", "epfm", "epfy6", "epfy24", "spx"):
         for m in A.METHODS:
             s = [statistics.mean(v) for (f, mm, arm, k), v in sec.items() if f == fam and mm == m and k == "search"]
             fv = [statistics.mean(v) for (f, mm, arm, k), v in sec.items() if f == fam and mm == m and k == "final"]

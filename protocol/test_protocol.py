@@ -104,6 +104,13 @@ def test_epfyn_suite():
         assert prob.blocks[0].Ctr.shape[1] == m and PR.brute_force_check(prob) < 1e-4
 
 
+def test_spx_suite():
+    assert len(A.studies("spx")) == 3 * len(A.studies("epfy")) // 15
+    prob = PR.build("spx:L100")
+    assert prob.blocks[0].Ctr.shape == (2516, 13) and PR.brute_force_check(prob) < 1e-4
+    assert 0.05 < PR.leveraged_share(prob)["all/train"] < 0.5
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

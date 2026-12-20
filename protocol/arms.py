@@ -107,7 +107,11 @@ EPFM_CELLS = tuple(f"epfm:{mk}_L{L}" for mk in EPFY_MARKETS for L in (10, 100))
 # "epfyn": the epfy portfolio with 6 (four-hour blocks) and 24 (hourly) items instead of 12, same markets, leverage,
 # arms, tuning and seeds as epfy (problems.py, epfy_items_data). Own frozen file: frozen_epfyn.json.
 EPFYN_CELLS = tuple(f"epfy{n}:{mk}_L{L}" for n in (6, 24) for mk in EPFY_MARKETS for L in (1, 10, 100))
-SUITES = {"main": tuple(CELLS), "epfy": EPFY_CELLS, "epfyw": EPFYW_CELLS, "epfm": EPFM_CELLS, "epfyn": EPFYN_CELLS}
+# "spx": the same portfolio on S&P 500 data (12 stocks + an index future, next-day returns; problems.py, spx_problem_data),
+# L = 1, 10, 100, all arms, tuning and seeds as epfy. Own frozen file: frozen_spx.json.
+SPX_CELLS = tuple(f"spx:L{L}" for L in (1, 10, 100))
+SUITES = {"main": tuple(CELLS), "epfy": EPFY_CELLS, "epfyw": EPFYW_CELLS, "epfm": EPFM_CELLS, "epfyn": EPFYN_CELLS,
+          "spx": SPX_CELLS}
 SUITE_ARMS = {"epfyw": "extra", "epfm": ("A0", "A2", "A2w")}
 SUITE_METHODS = {"epfm": ("DBB",)}
 
@@ -118,7 +122,7 @@ def family(cell):
 
 def applicable(arm, method, cell):
     fam = family(cell)
-    fam = "elec" if fam in ("epfy", "epfm", "epfy6", "epfy24") else fam   # epfy suites: the electricity cells' arms
+    fam = "elec" if fam in ("epfy", "epfm", "epfy6", "epfy24", "spx") else fam   # portfolio suites: the elec cells' arms
     return method in arm.methods and fam in arm.families
 
 
@@ -144,7 +148,7 @@ class Study:
 
 
 # relative cost of one run, for ordering the queue (heaviest first; measured by the pilot)
-COST = {"vertex3": 0.4, "vertex12": 0.4, "sp": 0.6, "knapsack": 0.9, "elec": 3 * 0.7, "epfy": 0.7, "epfm": 0.7, "epfy6": 0.6, "epfy24": 1.0}
+COST = {"vertex3": 0.4, "vertex12": 0.4, "sp": 0.6, "knapsack": 0.9, "elec": 3 * 0.7, "epfy": 0.7, "epfm": 0.7, "epfy6": 0.6, "epfy24": 1.0, "spx": 2.4}
 METHOD_COST = {"SPO": 1.0, "DBB": 1.3, "DPO": 1.8}
 
 

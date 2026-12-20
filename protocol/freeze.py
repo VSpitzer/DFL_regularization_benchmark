@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "frozen_protocol.json")
 OUT_SUITE = {"main": OUT, "epfy": os.path.join(HERE, "frozen_epfy.json"),
              "epfyw": os.path.join(HERE, "frozen_epfyw.json"), "epfm": os.path.join(HERE, "frozen_epfm.json"),
-             "epfyn": os.path.join(HERE, "frozen_epfyn.json")}
+             "epfyn": os.path.join(HERE, "frozen_epfyn.json"), "spx": os.path.join(HERE, "frozen_spx.json")}
 
 
 def n_blocks(cell):
@@ -89,6 +89,12 @@ def _build_suite(suite, sts, ids, runs, by_family):
     if suite == "epfyn":
         cfg["problem"].update(name="epfy with 6 (four-hour blocks) and 24 (hourly) items (protocol/problems.py "
                               "epfy_items_data); features, strike and split as epfy", items=[6, 24])
+    if suite == "spx":
+        cfg["problem"] = dict(name="spx (protocol/problems.py spx_problem_data): the leveraged portfolio on S&P 500 data",
+                              stocks=list(PR.SPX_STOCKS), costs="next-day returns (%); index future: L * (index "
+                              "return - 84th percentile of the training days' index returns)", lots=PR.ELEC_K,
+                              leverage=[1, 10, 100], train="2010-2019",
+                              validation_test="2020-2022, even / odd weeks", data="SP500_prices/ (skfolio 1.17.11)")
     if suite == "epfm":
         cfg["problem"].update(name="epfm (protocol/problems.py epfm_problem_data): epfy with three futures lots",
                               futures=[dict(hours=list(h), strike_quantile=q, leverage_x_L=k)

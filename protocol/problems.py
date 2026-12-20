@@ -296,6 +296,52 @@ def _epfyn(cell):
                    regret_mode="aggregate")
 
 
+# ----------------------------------------------------------------------------- spx suite (S&P 500 stocks)
+# The epfy portfolio on S&P 500 data (SP500_prices/, from skfolio): the items are 12 stocks, the costs their next-day
+# returns (%), and the leveraged lot an S&P 500 index future paying L * (index return - strike), strike at the 84th
+# percentile of the training days' index returns. Train on 2010-2019, then 2020-2022 split by alternating weeks into
+# validation (even weeks) and test (odd weeks). Features at the close of day t, for each stock and the index: the
+# returns over 1, 5 and 20 days and the 20-day volatility, plus day of week and of year (sin, cos): 56 features.
+SPX_STOCKS = ("AAPL", "MSFT", "JPM", "BAC", "XOM", "CVX", "JNJ", "UNH", "PG", "KO", "HD", "WMT")
+
+
+@functools.lru_cache(maxsize=None)
+def spx_problem_data(L, strike_q=0.84):
+    import pandas as pd
+    d = os.path.join(ROOT, "SP500_prices")
+    P = pd.read_csv(os.path.join(d, "sp500_dataset.csv.gz"), index_col=0, parse_dates=True)[list(SPX_STOCKS)]
+    I = pd.read_csv(os.path.join(d, "sp500_index.csv.gz"), index_col=0, parse_dates=True)["SP500"]
+    R = 100 * pd.concat([P, I.rename("INDEX")], axis=1).pct_change()
+    feats = [R, R.rolling(5).sum(), R.rolling(20).sum(), R.rolling(20).std()]
+    t = R.index
+    dow, doy = t.dayofweek.values, t.dayofyear.values
+    cal = np.c_[np.sin(2 * np.pi * dow / 5), np.cos(2 * np.pi * dow / 5),
+                np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)]
+    X0 = np.c_[np.concatenate([f.values for f in feats], 1), cal]
+    nxt = R.shift(-1).values                          # day t+1 returns, decided at the close of day t
+    tr = np.where((t >= "2010-01-01") & (t <= "2019-12-31"))[0]
+    third = np.where((t >= "2020-01-01") & ~np.isnan(nxt).any(1))[0]
+    q = np.quantile(nxt[tr, -1], strike_q)
+    C = np.c_[nxt[:, :-1], nxt[:, -1] - q]
+    mu, sd = X0[tr].mean(0), X0[tr].std(0) + 1e-9
+    X = (X0 - mu) / sd
+    week = ((t[third] - t[third[0]]).days // 7).values
+    va, te = third[week % 2 == 0], third[week % 2 == 1]
+    return X[tr], C[tr], X[va], C[va], X[te], C[te]
+
+
+def _spx(cell):
+    """cell 'spx:L<L>'."""
+    from pyepo_benchmark import LeveragedPortfolioSolver
+    L = float(cell.split(":L")[1])
+    m = len(SPX_STOCKS)
+    solver = LeveragedPortfolioSolver(m, ELEC_K, L)
+    en = PortfolioEnum(m, ELEC_K, L)
+    blk = Block("all", *spx_problem_data(L))
+    return Problem(cell, "spx", [blk], lambda V, A: solver(V), enum=lambda A: en(A), binary=False,
+                   regret_mode="aggregate")
+
+
 # ----------------------------------------------------------------------------- epfm suite (several futures)
 # The epfy portfolio with three futures lots instead of one, so that some long decision differences lead to rarely
 # profitable, costly choices (the "far vertex" of X-vertex): f0 the baseload lot of epfy (strike at the 84th
@@ -398,6 +444,8 @@ def build(cell):
             _cache[cell] = _bench(cell)
         elif fam == "elec":
             _cache[cell] = _elec(cell, ELEC_MARKET)
+        elif fam == "spx":
+            _cache[cell] = _spx(cell)
         elif fam in ("epfy6", "epfy24"):
             _cache[cell] = _epfyn(cell)
         elif fam == "epfm":
