@@ -4,6 +4,7 @@ import torch
 from . import arms as A
 from . import seeds as S
 from . import problems as PR
+from . import trainer as T
 from .freeze import build
 
 
@@ -121,6 +122,18 @@ def test_ff12_suite():
         assert prob.blocks[0].Ctr.shape[1] == 13 and PR.brute_force_check(prob) < 1e-4
         assert 0.05 < PR.leveraged_share(prob)["all/train"] < 0.5
     assert len(A.studies("ff12v")) == len(A.studies("ff12"))
+
+
+def test_epfyk_suite():
+    sts = A.studies("epfyk")
+    assert {s.arm for s in sts} == {"A1k", "A3k", "Rk"} and len(sts) == 15 * 3 * 3 * A.N_STUDIES
+    o = A.opts(A.ARM["Rk"], False, True, True, 0.5)
+    assert o["clip"] and o["fix"] == "normalize" and o["kappa_rel"] == 0.5
+    assert T._kappa(o, 200.0) == 100.0 and T._kappa(A.opts(A.ARM["A1"], False), 200.0) == A.KAPPA
+    prob = PR.build("epfy:DE_L10")
+    big = T.train_run(prob, prob.blocks[0], "SPO", A.opts(A.ARM["A1k"], False, kappa_rel=10.0), 0.01, 1.0, 0, epochs=2)
+    none = T.train_run(prob, prob.blocks[0], "SPO", A.opts(A.ARM["A0"], False), 0.01, 1.0, 0, epochs=2)
+    assert abs(big["test"] - none["test"]) < 1e-6          # radius 10 x mean norm: clipping never active here
 
 
 if __name__ == "__main__":

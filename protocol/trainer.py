@@ -8,7 +8,7 @@ Methods (maximisation, model output theta, estimate fed to the layer u = r(theta
         (benchmarks/pyepo_benchmark.train and three_vertex/Trainer/PO_models_rebuttal.py compute the same).
 Options (opts):
   tn     target normalization: train on c / ||c|| * mean ||c|| (regret always on the true costs)
-  clip   clipping r^c with kappa = KAPPA (protocol/arms.py)
+  clip   clipping r^c with kappa = KAPPA (protocol/arms.py), or kappa_rel * mean training cost norm if given
   fix    "none"; "normalize" (A2: SPO+/DBB d_i / ||d_i||; DPO control variate y*(u) and each difference over its
          length); "cv" (A4, DPO: control variate only); "rescale" (C1: SPO+/DBB d_i / mean of the nonzero ||d_j||
          of the batch; DPO control variate, s / mean of the nonzero ||W|| of the batch); "weighted" (A2w, DBB
@@ -188,6 +188,7 @@ def train_run(prob, block, method, opts, lr, pert, seed, lam=0.0, epochs=A.EPOCH
     Str = prob.solve(Ctr_t, Atr_t)
     n, m = Ctr_t.shape
     ybar = float(Ctr_t.norm(dim=1).mean())
+    kappa = _kappa(opts, ybar)
     net = make_net(prob, Xtr_t.shape[1], m)
     opt = torch.optim.Adam(net.parameters(), lr=lr)
     sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=0.2, patience=2, min_lr=1e-6) \
@@ -208,7 +209,7 @@ def train_run(prob, block, method, opts, lr, pert, seed, lam=0.0, epochs=A.EPOCH
             x, c, s = Xtr_t[idx], Ctr_t[idx], Str[idx]
             Aux = None if Atr_t is None else Atr_t[idx]
             th = net(x)
-            u, pen = R.regularize(th, mode, A.KAPPA, lam, ybar)
+            u, pen = R.regularize(th, mode, kappa, lam, ybar)
             B_div = len(idx) if prob.dbb_div_batch else 1
             G, sign, _ = directions(cprob, method, opts, u, c, s, Aux, pert, n_samples, g, B_div)
             loss = sign * (u * G).sum() / len(idx) + pen
@@ -250,10 +251,15 @@ def _stats(x):
                 ratio=float(x.max() / x.min()) if float(x.min()) > 0 else None, n=int(x.numel()))
 
 
-def _param_grad(net, X, G, sign, mode, lam, ybar):
+def _kappa(opts, ybar):
+    """Clipping radius: KAPPA, or kappa_rel * ybar (mean training cost norm) for the KAPPA_ARMS."""
+    return float(opts["kappa_rel"]) * ybar if opts.get("kappa_rel") is not None else A.KAPPA
+
+
+def _param_grad(net, X, G, sign, mode, lam, ybar, kappa=A.KAPPA):
     net.zero_grad()
     th = net(X)
-    u, pen = R.regularize(th, mode, A.KAPPA, lam, ybar)
+    u, pen = R.regularize(th, mode, kappa, lam, ybar)
     (sign * (u * G).sum() / len(X) + pen).backward()
     return torch.cat([p.grad.reshape(-1).clone() for p in net.parameters()])
 
@@ -279,7 +285,7 @@ def diagnostics(prob, net, method, opts, X, C, S, Aux, mode, lam, ybar, pert, n_
     gd = torch.Generator().manual_seed(DIAG_SUBSET_SEED + 1000 * seed + ep)
     with torch.no_grad():
         th = net(X)
-        u, _ = R.regularize(th, mode, A.KAPPA, lam, ybar)
+        u, _ = R.regularize(th, mode, _kappa(opts, ybar), lam, ybar)
         yh = prob.solve(u, Aux)
         wrong = ~R.same_decision(yh, S)
         B_div = prob.bs if prob.dbb_div_batch else 1
@@ -321,8 +327,8 @@ def diagnostics(prob, net, method, opts, X, C, S, Aux, mode, lam, ybar, pert, n_
                                     torch.Generator().manual_seed(DIAG_SUBSET_SEED + 7 + ep), prob.bs if prob.dbb_div_batch else 1)
         G_std, _, _ = directions(prob, method, std_opts, u, C, S, Aux, pert, n_samples,
                                  torch.Generator().manual_seed(DIAG_SUBSET_SEED + 7 + ep), prob.bs if prob.dbb_div_batch else 1)
-    pa = _param_grad(net, X, G_arm, sign, mode, lam, ybar)
-    ps = _param_grad(net, X, G_std, sign, mode, lam, ybar)
+    pa = _param_grad(net, X, G_arm, sign, mode, lam, ybar, _kappa(opts, ybar))
+    ps = _param_grad(net, X, G_std, sign, mode, lam, ybar, _kappa(opts, ybar))
     net.zero_grad()
     out["grad"] = dict(norm=float(pa.norm()), norm_std=float(ps.norm()),
                        zero_frac=float((G_arm.norm(dim=-1) == 0).float().mean()),

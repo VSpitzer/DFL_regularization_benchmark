@@ -40,6 +40,7 @@ pilot_epfyn.sh, run_epfyn.sh    the same for the epfyn suite (epfy with 6 and 24
 pilot_spx.sh, run_spx.sh        the same for the spx suite (the portfolio on S&P 500 data)
 pilot_ff12.sh, run_ff12.sh      the same for the ff12 suite (the portfolio on the Fama-French 12 industries)
 pilot_ff12v.sh, run_ff12v.sh    the same for the ff12v suite (the same data, weekly realized volatilities)
+pilot_epfyk.sh, run_epfyk.sh    the same for the epfyk suite (epfy, clipping with a searched radius)
 launch.py                       supervisor: N single-threaded workers, restarted if they crash
 run_protocol.py                 worker: TPE studies, fresh-seed re-training with diagnostics, sensitivity, baselines
 protocol/
@@ -213,6 +214,23 @@ python -m protocol.analyze results/protocol_ff12v_results.jsonl.gz --out results
 ```
 
 The file to copy back is `results/protocol_ff12v_results.jsonl.gz`.
+
+### The epfyk suite (epfy, clipping with a searched radius)
+
+Clipping r^c caps the predicted cost vector at the radius kappa = 1 (A1, A3, R), far below the cost norms of the
+price-scale problems (hundreds on epfy), so there it is always on. The epfyk suite searches the radius relative to
+the cost scale: kappa = k x mean training cost norm (after target normalization), k log-uniform in [0.1, 10], from
+strong clipping to none. Arms A1k (clipping), A3k (clipping + fix) and Rk (R with the radius searched), all three
+methods, the 15 epfy cells (405 studies, `protocol/frozen_epfyk.json`), compared, paired by study and seed, with the
+epfy suite's A0, A1, A3 and R:
+
+```bash
+./pilot_epfyk.sh         # pilot + time estimate (Windows: python launch.py --suite epfyk --pilot)
+./run_epfyk.sh           # the suite, unattended (Windows: python launch.py --suite epfyk)
+python -m protocol.analyze_w results/protocol_epfy_results.jsonl.gz results/protocol_epfyk_results.jsonl.gz --out results/analysis_epfyk
+```
+
+The file to copy back is `results/protocol_epfyk_results.jsonl.gz`.
 
 Implementation choices where the protocol text leaves room are listed at the top of `protocol/arms.py`
 (C1 and C2 details, C3, the compute-matched DPO arm, the 128-trial continuation) and `protocol/problems.py`

@@ -8,6 +8,7 @@ at most MAX_RESTARTS times). Cross-platform (Linux, macOS, Windows).
     python launch.py --suite spx                   # the portfolio on S&P 500 data (see run_spx.sh)
     python launch.py --suite ff12                  # the portfolio on the Fama-French 12 industries (see run_ff12.sh)
     python launch.py --suite ff12v                 # the same data, weekly realized volatilities (see run_ff12v.sh)
+    python launch.py --suite epfyk                 # epfy, clipping with a searched radius (see run_epfyk.sh)
 
 When the workers are done, the results are packed into results/<run>_results.jsonl.gz (protocol/export.py): the
 one file to copy back.
@@ -42,7 +43,7 @@ def main():
     ap.add_argument("--workers", type=int, default=min(MAX_CPUS, os.cpu_count() or 1),
                     help=f"number of single-threaded workers (at most {MAX_CPUS})")
     ap.add_argument("--pilot", action="store_true")
-    ap.add_argument("--suite", default="main", choices=("main", "epfy", "epfyw", "epfm", "epfyn", "spx", "ff12", "ff12v"))
+    ap.add_argument("--suite", default="main", choices=("main", "epfy", "epfyw", "epfm", "epfyn", "spx", "ff12", "ff12v", "epfyk"))
     ap.add_argument("--root", default="")
     ap.add_argument("--db-dir", default="")
     ap.add_argument("--skip-checks", action="store_true")

@@ -80,7 +80,17 @@ EXTRA_ARMS = (
     Arm("A2w", "DBB: fix weighted by the true regret of the decision difference", False, "weighted",
         methods=("DBB",)),
 )
-ARM = {a.name: a for a in ARMS + EXTRA_ARMS}
+# Clipping with a searched radius (suite "epfyk" only): kappa = k * mean training cost norm, k log-uniform in
+# KAPPA_REL_RANGE (the fixed kappa = 1 of A1 / A3 / R is far below the cost norms of the price-scale problems, where
+# clipping is then always on). Same clipping / fix settings as A1, A3 and R otherwise.
+KAPPA_REL_RANGE = (0.1, 10.0)
+KAPPA_ARMS = (
+    Arm("A1k", "clipping only, kappa = k * mean ||c||, k searched", True, "none", dims=4),
+    Arm("A3k", "clipping + fix, kappa = k * mean ||c||, k searched", True, "normalize", dims=4),
+    Arm("Rk", "recipe-HPO with the clipping radius searched (k * mean ||c||)", "searched", "searched", dims=6,
+        checkpoints=(N_TRIALS, N_TRIALS_LONG)),
+)
+ARM = {a.name: a for a in ARMS + EXTRA_ARMS + KAPPA_ARMS}
 
 # --- cells (section 3) ------------------------------------------------------------------------------------------
 CELLS = (
@@ -118,7 +128,11 @@ FF12_CELLS = tuple(f"ff12:L{L}" for L in (1, 10, 100))
 FF12V_CELLS = tuple(f"ff12v:L{L}" for L in (1, 10, 100))
 SUITES = {"main": tuple(CELLS), "epfy": EPFY_CELLS, "epfyw": EPFYW_CELLS, "epfm": EPFM_CELLS, "epfyn": EPFYN_CELLS,
           "spx": SPX_CELLS, "ff12": FF12_CELLS, "ff12v": FF12V_CELLS}
-SUITE_ARMS = {"epfyw": "extra", "epfm": ("A0", "A2", "A2w")}
+# "epfyk": the clipping arms with a searched radius (KAPPA_ARMS) on the 15 epfy cells, paired with the epfy suite's
+# runs (same cells, seeds and tuning). Own frozen file: frozen_epfyk.json.
+EPFYK_CELLS = EPFY_CELLS
+SUITES["epfyk"] = EPFYK_CELLS
+SUITE_ARMS = {"epfyw": "extra", "epfm": ("A0", "A2", "A2w"), "epfyk": "kappa"}
 SUITE_METHODS = {"epfm": ("DBB",)}
 
 
@@ -132,13 +146,17 @@ def applicable(arm, method, cell):
     return method in arm.methods and fam in arm.families
 
 
-def opts(arm, tn, clip=None, fix=None):
-    """Options for protocol/trainer.train_run. clip / fix: the trial's choice for arm R (booleans)."""
-    if arm.name == "R":
+def opts(arm, tn, clip=None, fix=None, kappa_rel=None):
+    """Options for protocol/trainer.train_run. clip / fix: the trial's choice for arms R and Rk (booleans);
+    kappa_rel: the searched clipping radius of the KAPPA_ARMS, as a multiple of the mean training cost norm."""
+    if arm.name in ("R", "Rk"):
         c, f = bool(clip), ("normalize" if fix else "none")
     else:
         c, f = bool(arm.clip), arm.fix
-    return dict(tn=bool(tn), clip=c, fix=f, ref=arm.ref, extra_sample=arm.extra_sample)
+    o = dict(tn=bool(tn), clip=c, fix=f, ref=arm.ref, extra_sample=arm.extra_sample)
+    if kappa_rel is not None:
+        o["kappa_rel"] = float(kappa_rel)
+    return o
 
 
 # --- studies ---------------------------------------------------------------------------------------------------
@@ -161,7 +179,8 @@ METHOD_COST = {"SPO": 1.0, "DBB": 1.3, "DPO": 1.8}
 def studies(suite="main"):
     out = []
     sel = SUITE_ARMS.get(suite)
-    arms = EXTRA_ARMS if sel == "extra" else tuple(ARM[n] for n in sel) if sel else ARMS
+    arms = EXTRA_ARMS if sel == "extra" else KAPPA_ARMS if sel == "kappa" else \
+        tuple(ARM[n] for n in sel) if sel else ARMS
     for cell in SUITES[suite]:
         for m in SUITE_METHODS.get(suite, METHODS):
             for a in arms:

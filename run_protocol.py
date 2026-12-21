@@ -45,7 +45,8 @@ from protocol.freeze import build, digest, OUT_SUITE  # noqa: E402
 TS = optuna.trial.TrialState
 PILOT_CELLS = {"main": ("vertex3:c3", "vertex12:c3", "sp:q4", "knapsack:q4", "elec:L10"),
                "epfy": ("epfy:BE_L100", "epfy:DE_L10"), "epfyw": ("epfy:FR_L100",), "epfm": ("epfm:FR_L100",),
-               "epfyn": ("epfy6:BE_L100", "epfy24:BE_L100"), "spx": ("spx:L10",), "ff12": ("ff12:L10",), "ff12v": ("ff12v:L10",)}
+               "epfyn": ("epfy6:BE_L100", "epfy24:BE_L100"), "spx": ("spx:L10",), "ff12": ("ff12:L10",), "ff12v": ("ff12v:L10",),
+               "epfyk": ("epfy:BE_L100",)}
 PILOT = dict(trials=6, trials_long=8, random=3, final_seeds=2, sens_points=3, sens_seeds=1)
 
 
@@ -195,7 +196,7 @@ def run_study(st, a, log, dbdir, done, mark):
         update). Search runs are not logged one by one (their per-seed values go into the trial record); final and
         sensitivity runs are, one record per block."""
         S.guard(role, [seed])
-        o = A.opts(arm, params["tn"], params.get("clip"), params.get("fix"))
+        o = A.opts(arm, params["tn"], params.get("clip"), params.get("fix"), params.get("kappa_rel"))
         vals, sec, calls = [], 0.0, []
         for blk in prob.blocks:
             r = T.train_run(prob, blk, st.method, o, params["lr"], pert if pert is not None else params["pert"], seed,
@@ -218,9 +219,11 @@ def run_study(st, a, log, dbdir, done, mark):
         p = dict(lr=trial.suggest_float("lr", *A.LR_RANGE, log=True),
                  pert=trial.suggest_float("pert", *A.PERT_RANGE, log=True),
                  tn=trial.suggest_categorical("tn", list(A.TARGET_NORM)))
-        if arm.name == "R":
+        if arm.name in ("R", "Rk"):
             p["clip"] = trial.suggest_categorical("clip", [False, True])
             p["fix"] = trial.suggest_categorical("fix", [False, True])
+        if arm.name in ("A1k", "A3k", "Rk"):
+            p["kappa_rel"] = trial.suggest_float("kappa_rel", *A.KAPPA_REL_RANGE, log=True)
         if arm.ref == "l2p":
             p["lam"] = trial.suggest_float("lam", *A.LAM_RANGE, log=True)
         lo, hi = A.HALVING
