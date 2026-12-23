@@ -41,6 +41,7 @@ pilot_spx.sh, run_spx.sh        the same for the spx suite (the portfolio on S&P
 pilot_ff12.sh, run_ff12.sh      the same for the ff12 suite (the portfolio on the Fama-French 12 industries)
 pilot_ff12v.sh, run_ff12v.sh    the same for the ff12v suite (the same data, weekly realized volatilities)
 pilot_epfyk.sh, run_epfyk.sh    the same for the epfyk suite (epfy, clipping with a searched radius)
+pilot_epfykw.sh, run_epfykw.sh  the same for the epfykw suite (the radius searched over [0.001, 10])
 launch.py                       supervisor: N single-threaded workers, restarted if they crash
 run_protocol.py                 worker: TPE studies, fresh-seed re-training with diagnostics, sensitivity, baselines
 protocol/
@@ -231,6 +232,20 @@ python -m protocol.analyze_w results/protocol_epfy_results.jsonl.gz results/prot
 ```
 
 The file to copy back is `results/protocol_epfyk_results.jsonl.gz`.
+
+### The epfykw suite (the radius searched over a wider range)
+
+The same three arms with k log-uniform in [0.001, 10] instead of [0.1, 10] (A1kw, A3kw, Rkw; 405 studies,
+`protocol/frozen_epfykw.json`): epfyk's selected k piled up at its lower bound, and kappa = 1 (k ~ 0.007-0.010 on
+epfy) lay outside its range. Compared with the epfy runs (A0, A1, A3, R) and the epfyk runs (A1k, A3k, Rk):
+
+```bash
+./pilot_epfykw.sh        # pilot + time estimate (Windows: python launch.py --suite epfykw --pilot)
+./run_epfykw.sh          # the suite, unattended (Windows: python launch.py --suite epfykw)
+python -m protocol.analyze_w results/protocol_epfy_results.jsonl.gz results/protocol_epfyk_results.jsonl.gz results/protocol_epfykw_results.jsonl.gz --out results/analysis_epfykw
+```
+
+The file to copy back is `results/protocol_epfykw_results.jsonl.gz`.
 
 Implementation choices where the protocol text leaves room are listed at the top of `protocol/arms.py`
 (C1 and C2 details, C3, the compute-matched DPO arm, the 128-trial continuation) and `protocol/problems.py`

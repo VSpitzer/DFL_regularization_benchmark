@@ -46,7 +46,7 @@ TS = optuna.trial.TrialState
 PILOT_CELLS = {"main": ("vertex3:c3", "vertex12:c3", "sp:q4", "knapsack:q4", "elec:L10"),
                "epfy": ("epfy:BE_L100", "epfy:DE_L10"), "epfyw": ("epfy:FR_L100",), "epfm": ("epfm:FR_L100",),
                "epfyn": ("epfy6:BE_L100", "epfy24:BE_L100"), "spx": ("spx:L10",), "ff12": ("ff12:L10",), "ff12v": ("ff12v:L10",),
-               "epfyk": ("epfy:BE_L100",)}
+               "epfyk": ("epfy:BE_L100",), "epfykw": ("epfy:BE_L100",)}
 PILOT = dict(trials=6, trials_long=8, random=3, final_seeds=2, sens_points=3, sens_seeds=1)
 
 
@@ -219,11 +219,11 @@ def run_study(st, a, log, dbdir, done, mark):
         p = dict(lr=trial.suggest_float("lr", *A.LR_RANGE, log=True),
                  pert=trial.suggest_float("pert", *A.PERT_RANGE, log=True),
                  tn=trial.suggest_categorical("tn", list(A.TARGET_NORM)))
-        if arm.name in ("R", "Rk"):
+        if arm.name in ("R", "Rk", "Rkw"):
             p["clip"] = trial.suggest_categorical("clip", [False, True])
             p["fix"] = trial.suggest_categorical("fix", [False, True])
-        if arm.name in ("A1k", "A3k", "Rk"):
-            p["kappa_rel"] = trial.suggest_float("kappa_rel", *A.KAPPA_REL_RANGE, log=True)
+        if arm.name in A.KAPPA_RANGE:
+            p["kappa_rel"] = trial.suggest_float("kappa_rel", *A.KAPPA_RANGE[arm.name], log=True)
         if arm.ref == "l2p":
             p["lam"] = trial.suggest_float("lam", *A.LAM_RANGE, log=True)
         lo, hi = A.HALVING

@@ -134,6 +134,10 @@ def test_epfyk_suite():
     big = T.train_run(prob, prob.blocks[0], "SPO", A.opts(A.ARM["A1k"], False, kappa_rel=10.0), 0.01, 1.0, 0, epochs=2)
     none = T.train_run(prob, prob.blocks[0], "SPO", A.opts(A.ARM["A0"], False), 0.01, 1.0, 0, epochs=2)
     assert abs(big["test"] - none["test"]) < 1e-6          # radius 10 x mean norm: clipping never active here
+    w = A.studies("epfykw")
+    assert {s.arm for s in w} == {"A1kw", "A3kw", "Rkw"} and len(w) == len(sts)
+    assert A.KAPPA_RANGE["Rkw"] == (0.001, 10.0) and A.KAPPA_RANGE["A1k"] == (0.1, 10.0)
+    assert A.opts(A.ARM["Rkw"], False, True, False, 0.005)["clip"]
 
 
 if __name__ == "__main__":

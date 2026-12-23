@@ -90,7 +90,17 @@ KAPPA_ARMS = (
     Arm("Rk", "recipe-HPO with the clipping radius searched (k * mean ||c||)", "searched", "searched", dims=6,
         checkpoints=(N_TRIALS, N_TRIALS_LONG)),
 )
-ARM = {a.name: a for a in ARMS + EXTRA_ARMS + KAPPA_ARMS}
+# The same arms with the radius searched over a wider range (suite "epfykw"): k log-uniform in [0.001, 10], which
+# includes kappa = 1 on the price-scale problems (k = 1 / mean ||c|| ~ 0.007-0.010 on epfy) as well as no clipping.
+KAPPA_REL_RANGE_WIDE = (0.001, 10.0)
+KAPPA_ARMS_WIDE = (
+    Arm("A1kw", "clipping only, kappa = k * mean ||c||, k searched in [0.001, 10]", True, "none", dims=4),
+    Arm("A3kw", "clipping + fix, kappa = k * mean ||c||, k searched in [0.001, 10]", True, "normalize", dims=4),
+    Arm("Rkw", "recipe-HPO with the clipping radius searched in [0.001, 10] x mean ||c||", "searched", "searched",
+        dims=6, checkpoints=(N_TRIALS, N_TRIALS_LONG)),
+)
+KAPPA_RANGE = {**{a.name: KAPPA_REL_RANGE for a in KAPPA_ARMS}, **{a.name: KAPPA_REL_RANGE_WIDE for a in KAPPA_ARMS_WIDE}}
+ARM = {a.name: a for a in ARMS + EXTRA_ARMS + KAPPA_ARMS + KAPPA_ARMS_WIDE}
 
 # --- cells (section 3) ------------------------------------------------------------------------------------------
 CELLS = (
@@ -132,7 +142,8 @@ SUITES = {"main": tuple(CELLS), "epfy": EPFY_CELLS, "epfyw": EPFYW_CELLS, "epfm"
 # runs (same cells, seeds and tuning). Own frozen file: frozen_epfyk.json.
 EPFYK_CELLS = EPFY_CELLS
 SUITES["epfyk"] = EPFYK_CELLS
-SUITE_ARMS = {"epfyw": "extra", "epfm": ("A0", "A2", "A2w"), "epfyk": "kappa"}
+SUITES["epfykw"] = EPFYK_CELLS          # the wide-range radius (KAPPA_ARMS_WIDE); own frozen file frozen_epfykw.json
+SUITE_ARMS = {"epfyw": "extra", "epfm": ("A0", "A2", "A2w"), "epfyk": "kappa", "epfykw": "kappaw"}
 SUITE_METHODS = {"epfm": ("DBB",)}
 
 
@@ -149,7 +160,7 @@ def applicable(arm, method, cell):
 def opts(arm, tn, clip=None, fix=None, kappa_rel=None):
     """Options for protocol/trainer.train_run. clip / fix: the trial's choice for arms R and Rk (booleans);
     kappa_rel: the searched clipping radius of the KAPPA_ARMS, as a multiple of the mean training cost norm."""
-    if arm.name in ("R", "Rk"):
+    if arm.name in ("R", "Rk", "Rkw"):
         c, f = bool(clip), ("normalize" if fix else "none")
     else:
         c, f = bool(arm.clip), arm.fix
@@ -179,8 +190,8 @@ METHOD_COST = {"SPO": 1.0, "DBB": 1.3, "DPO": 1.8}
 def studies(suite="main"):
     out = []
     sel = SUITE_ARMS.get(suite)
-    arms = EXTRA_ARMS if sel == "extra" else KAPPA_ARMS if sel == "kappa" else \
-        tuple(ARM[n] for n in sel) if sel else ARMS
+    arms = EXTRA_ARMS if sel == "extra" else KAPPA_ARMS if sel == "kappa" else KAPPA_ARMS_WIDE if sel == "kappaw" \
+        else tuple(ARM[n] for n in sel) if sel else ARMS
     for cell in SUITES[suite]:
         for m in SUITE_METHODS.get(suite, METHODS):
             for a in arms:

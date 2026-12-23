@@ -20,7 +20,7 @@ OUT_SUITE = {"main": OUT, "epfy": os.path.join(HERE, "frozen_epfy.json"),
              "epfyw": os.path.join(HERE, "frozen_epfyw.json"), "epfm": os.path.join(HERE, "frozen_epfm.json"),
              "epfyn": os.path.join(HERE, "frozen_epfyn.json"), "spx": os.path.join(HERE, "frozen_spx.json"),
              "ff12": os.path.join(HERE, "frozen_ff12.json"), "ff12v": os.path.join(HERE, "frozen_ff12v.json"),
-             "epfyk": os.path.join(HERE, "frozen_epfyk.json")}
+             "epfyk": os.path.join(HERE, "frozen_epfyk.json"), "epfykw": os.path.join(HERE, "frozen_epfykw.json")}
 
 
 def n_blocks(cell):
@@ -119,6 +119,11 @@ def _build_suite(suite, sts, ids, runs, by_family):
                             checkpoints=list(a.checkpoints)) for a in A.KAPPA_ARMS]
         cfg["kappa"] = dict(rule="kappa = k * mean training cost norm (after target normalization)",
                             k_range=list(A.KAPPA_REL_RANGE), k_search="log-uniform")
+    if sel == "kappaw":
+        cfg["arms"] = [dict(vars(a), methods=list(a.methods), families=list(a.families),
+                            checkpoints=list(a.checkpoints)) for a in A.KAPPA_ARMS_WIDE]
+        cfg["kappa"] = dict(rule="kappa = k * mean training cost norm (after target normalization)",
+                            k_range=list(A.KAPPA_REL_RANGE_WIDE), k_search="log-uniform")
     if sel == "extra":
         cfg["arms"] = [dict(vars(a), methods=list(a.methods), families=list(a.families),
                             checkpoints=list(a.checkpoints)) for a in A.EXTRA_ARMS]

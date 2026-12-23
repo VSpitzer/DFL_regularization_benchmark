@@ -11,6 +11,10 @@ by (study index, seed) with the epfy suite's A0, A2, A1 and R runs of the same c
         --out results/analysis_epfyk
 (the epfyk suite: clipping with a searched radius, all three methods)
 
+    python -m protocol.analyze_w results/protocol_epfy_results.jsonl.gz results/protocol_epfyk_results.jsonl.gz \\
+        results/protocol_epfykw_results.jsonl.gz --out results/analysis_epfykw
+(the epfykw suite: the radius searched over [0.001, 10], against epfy and epfyk)
+
 Writes cells_w.csv (per contrast and cell: ratio of mean test regrets, 95% bootstrap CI, median ratio, paired
 Wilcoxon, Holm over the cells of the contrast, verdict as in protocol/analyze.py), summary_w.csv (geometric mean over
 cells with bootstrap CI, counts, worst cell) and params_w.csv (configurations selected at 64 trials).
@@ -27,7 +31,10 @@ from protocol import analyze as AN
 CONTRASTS = [("A2w", "A0"), ("A2w", "A2"), ("A2", "A0"), ("A1", "A0"), ("R", "A0"), ("A2w", "R"),
              # epfyk: clipping with a searched radius, against A0 and against the same arm with kappa = 1
              ("A1k", "A0"), ("A3k", "A0"), ("Rk", "A0"), ("A3", "A0"),
-             ("A1k", "A1"), ("A3k", "A3"), ("Rk", "R")]
+             ("A1k", "A1"), ("A3k", "A3"), ("Rk", "R"),
+             # epfykw: the wide radius range, against A0, the kappa = 1 arms, R and the narrow range (if given)
+             ("A1kw", "A0"), ("A3kw", "A0"), ("Rkw", "A0"), ("A1kw", "A1"), ("A3kw", "A3"), ("Rkw", "R"),
+             ("A1kw", "A1k"), ("A3kw", "A3k"), ("Rkw", "Rk"), ("A3kw", "R")]
 
 
 def main():
